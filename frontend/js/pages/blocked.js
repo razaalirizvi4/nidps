@@ -4,9 +4,13 @@ import { table } from '../components/table.js';
 import { termButton } from '../components/button.js';
 import { statusPill, escapeHtml } from '../components/status.js';
 import { confirmDialog } from '../components/dialog.js';
+import { state } from '../state.js';
+
+let lastActiveBlocks = null;
 
 async function renderBlocks(root) {
   const blocks = await api.getBlockedHosts();
+  lastActiveBlocks = blocks.length;
   const rows = blocks.map((b) => [
     escapeHtml(b.ip_address),
     escapeHtml(b.hostname || '—'),
@@ -81,5 +85,15 @@ export async function renderBlocked(root) {
     }
   }
   root.addEventListener('click', onClick);
-  return () => root.removeEventListener('click', onClick);
+
+  function onLive() {
+    const { active_blocks } = state.get('live') || {};
+    if (active_blocks != null && active_blocks !== lastActiveBlocks) renderBlocks(root);
+  }
+  document.addEventListener('nidps:live', onLive);
+
+  return () => {
+    root.removeEventListener('click', onClick);
+    document.removeEventListener('nidps:live', onLive);
+  };
 }

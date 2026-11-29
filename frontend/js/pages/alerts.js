@@ -49,6 +49,7 @@ async function renderList(root, query = '') {
      </div>
      ${table(['Time', 'Source', 'Destination', 'Classification', 'Layer', 'Conf.', 'Verdict'], rows, {
        rowAttrs: (row, i) => `data-verdict-id="${filtered[i].verdict_id}" class="${filtered[i].verdict_id === selectedId ? 'row-selected' : ''}"`,
+       wrapClassName: 'scroll-y',
      })}`,
     { className: 'grow' },
   );

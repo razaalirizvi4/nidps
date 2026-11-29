@@ -22,6 +22,8 @@
 .summary-line.compact > div > b { font-size: 1rem; }
 
 .table-wrap { overflow-x: auto; margin: 0 !important; }
+.table-wrap.scroll-y { max-height: 480px; overflow-y: auto; }
+.table-wrap.scroll-y thead th { position: sticky; top: 0; z-index: 1; }
 .table-wrap table { width: 100%; border-collapse: collapse; min-width: 650px; }
 .table-wrap th, .table-wrap td { padding: 12px 20px; text-align: left; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 .table-wrap th { background: var(--raised); color: var(--text-soft); font: 600 11px/16px var(--sans); letter-spacing: .06em; text-transform: uppercase; }
