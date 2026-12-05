@@ -21,15 +21,25 @@ const _CLASS_TIERS = {
              'unsuccessful-user', 'tcp-connection'],
 };
 
-function classBadge(classtype) {
-  if (!classtype) return '<span class="muted">—</span>';
-  const key = classtype.toLowerCase();
+function classBadge(classtype, layers = []) {
+  let label = classtype;
   let tier = 'info';
-  for (const [t, list] of Object.entries(_CLASS_TIERS)) {
-    if (list.includes(key)) { tier = t; break; }
+  if (!label) {
+    if (layers.includes('L2')) { label = 'anomaly'; tier = 'medium'; }
+    else if (layers.includes('HOST')) { label = 'risk-score'; tier = 'medium'; }
+    else return '<span class="muted">—</span>';
+  } else {
+    const key = label.toLowerCase();
+    for (const [t, list] of Object.entries(_CLASS_TIERS)) {
+      if (list.includes(key)) { tier = t; break; }
+    }
   }
-  return `<span class="class-badge" style="color:var(--sev-${tier})">${escapeHtml(classtype)}</span>`;
+  return `<span class="class-badge" style="color:var(--sev-${tier})">${escapeHtml(label)}</span>`;
 }
+
+const _LEGEND_HTML = ['critical', 'high', 'medium', 'low', 'info']
+  .map((t) => `<span class="class-badge" style="color:var(--sev-${t})">${t}</span>`)
+  .join('');
 
 function detailHtml(alert, evidence) {
   if (!alert) return pane('ALERT EVIDENCE', '<p class="muted">select an alert to inspect evidence</p>', { className: 'detail' });
@@ -60,7 +70,7 @@ async function renderList(root, query = '') {
     escapeHtml(a.time || a.created_at || ''),
     escapeHtml(a.host_ip),
     escapeHtml(a.dst || '—'),
-    classBadge(a.attack_class),
+    classBadge(a.attack_class, a.layers || []),
     escapeHtml((a.layers || []).join(', ')),
     escapeHtml(a.confidence ?? '—'),
     statusPill(a.decision, a.decision === 'BLOCK' ? 'red' : a.decision === 'PASS' ? 'green' : 'amber'),
@@ -71,6 +81,7 @@ async function renderList(root, query = '') {
        <div class="input-wrap">${icon('search')}<input id="alert-filter" aria-label="Filter alerts" placeholder="filter IP, type, verdict" value="${escapeHtml(query)}"/></div>
        <span class="muted">${filtered.length} events</span>
      </div>
+     <div class="class-legend">${_LEGEND_HTML}</div>
      ${table(['Time', 'Source', 'Destination', 'Classification', 'Layer', 'Conf.', 'Verdict'], rows, {
        rowAttrs: (row, i) => `data-verdict-id="${filtered[i].verdict_id}" class="${filtered[i].verdict_id === selectedId ? 'row-selected' : ''}"`,
        wrapClassName: 'scroll-y',

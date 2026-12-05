@@ -68,6 +68,7 @@
 
 .class-badge { display: inline-flex; align-items: center; gap: 5px; font: 13px var(--mono); }
 .class-badge::before { content: '\25CF'; font-size: 9px; }
+.class-legend { display: flex; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
 
 .detail { background: var(--raised); }
 [data-theme='light'] .detail { background: var(--panel); }
