@@ -66,6 +66,9 @@
 .status.red { color: var(--problem); }
 .status.amber { color: var(--attention); }
 
+.class-badge { display: inline-flex; align-items: center; gap: 5px; font: 13px var(--mono); }
+.class-badge::before { content: '\25CF'; font-size: 9px; }
+
 .detail { background: var(--raised); }
 [data-theme='light'] .detail { background: var(--panel); }
 .evidence { background: var(--raised); border: 1px solid var(--rule-strong); padding: 16px; margin: 16px !important; display: grid; gap: 10px; }

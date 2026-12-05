@@ -7,6 +7,30 @@ import { icon } from '../icons.js';
 let allAlerts = [];
 let selectedId = null;
 
+const _CLASS_TIERS = {
+  critical: ['shellcode-detect', 'trojan-activity', 'exploit-kit',
+             'successful-admin', 'successful-dos', 'successful-user',
+             'successful-recon-largescale', 'large-scale-information-leak'],
+  high:     ['attempted-admin', 'attempted-user', 'attempted-dos',
+             'web-application-attack', 'misc-attack', 'denial-of-service',
+             'network-scan', 'inappropriate-content'],
+  medium:   ['attempted-recon', 'default-login-attempt', 'bad-unknown',
+             'protocol-command-decode', 'web-application-activity',
+             'successful-recon-limited', 'system-call-detect'],
+  low:      ['policy-violation', 'misc-activity', 'unusual-client-port-connection',
+             'unsuccessful-user', 'tcp-connection'],
+};
+
+function classBadge(classtype) {
+  if (!classtype) return '<span class="muted">—</span>';
+  const key = classtype.toLowerCase();
+  let tier = 'info';
+  for (const [t, list] of Object.entries(_CLASS_TIERS)) {
+    if (list.includes(key)) { tier = t; break; }
+  }
+  return `<span class="class-badge" style="color:var(--sev-${tier})">${escapeHtml(classtype)}</span>`;
+}
+
 function detailHtml(alert, evidence) {
   if (!alert) return pane('ALERT EVIDENCE', '<p class="muted">select an alert to inspect evidence</p>', { className: 'detail' });
   const tone = alert.decision === 'BLOCK' ? 'red' : alert.decision === 'PASS' ? 'green' : 'amber';
@@ -36,7 +60,7 @@ async function renderList(root, query = '') {
     escapeHtml(a.time || a.created_at || ''),
     escapeHtml(a.host_ip),
     escapeHtml(a.dst || '—'),
-    escapeHtml(a.attack_class || '—'),
+    classBadge(a.attack_class),
     escapeHtml((a.layers || []).join(', ')),
     escapeHtml(a.confidence ?? '—'),
     statusPill(a.decision, a.decision === 'BLOCK' ? 'red' : a.decision === 'PASS' ? 'green' : 'amber'),
