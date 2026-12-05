@@ -65,6 +65,14 @@ def test_evidence_survives_the_bus_round_trip():
     assert evidence_from_payload(payload) == ev
 
 
+def test_evidence_classtype_survives_the_bus_round_trip():
+    ev = Evidence(source=Layer.L1_SIGNATURE, flow_id=None, host_ip="10.0.0.9",
+                  kind=EvidenceType.SIGNATURE, strength=1.0, weight=3.0, signature_id=42,
+                  classtype="attempted-recon")
+    payload = decode_envelope(encode_envelope(MessageType.EVIDENCE, ev))["payload"]
+    assert evidence_from_payload(payload).classtype == "attempted-recon"
+
+
 def test_three_alerts_through_the_bus_end_in_a_block_and_scores_rise_then_reset():
     engine, correlator, bus, _, _ = _setup()
     for _ in range(3):

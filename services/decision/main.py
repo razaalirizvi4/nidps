@@ -54,6 +54,7 @@ def evidence_from_payload(payload: dict) -> Evidence:
         predicted_class=payload.get("predicted_class"),
         confidence=payload.get("confidence"),
         model_id=payload.get("model_id"),
+        classtype=payload.get("classtype"),
     )
 
 
