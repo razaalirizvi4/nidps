@@ -65,6 +65,13 @@ def _unique_layers(evidence: list) -> list:
     return seen
 
 
+def _sig_classtype(group: list) -> Optional[str]:
+    for ev in group:
+        if ev.kind == EvidenceType.SIGNATURE and ev.classtype:
+            return ev.classtype
+    return None
+
+
 class DecisionEngine:
     def __init__(self, risk, allowlist, config) -> None:
         """risk: RiskScoreTracker. allowlist: object with contains(ip). config: object with
@@ -109,6 +116,7 @@ class DecisionEngine:
         theta_c = self._config.get("fusion.theta_c")
         y, c, class_ev = self._best_class(group, theta_c)
         is_attack = y not in _NOT_ATTACK
+        sig_class = _sig_classtype(group)
 
         hard = [e for e in group if is_hard_signature(e)]
         anomaly = [e for e in group if e.kind in _ANOMALY_KINDS]
@@ -129,7 +137,7 @@ class DecisionEngine:
         if hard:
             sigs = ", ".join(str(e.signature_id) for e in hard if e.signature_id is not None)
             why = "drop-rule or severity-1 match" + (f" (signature {sigs})" if sigs else "")
-            return Decision(verdict(Action.BLOCK, _unique_layers(hard), why), host_score())
+            return Decision(verdict(Action.BLOCK, _unique_layers(hard), why, sig_class), host_score())
 
         if is_attack and c >= theta_block:
             return Decision(
@@ -152,13 +160,13 @@ class DecisionEngine:
                 return Decision(
                     verdict(Action.BLOCK, [Layer.HOST] + _unique_layers(counted),
                             f"host risk score {score:.1f} reached the block threshold {threshold:.1f}",
-                            y if is_attack else None),
+                            (y if is_attack else None) or sig_class),
                     HostScore(host_ip=host_ip, score=0.0),
                 )
             kinds = ", ".join(sorted({e.kind.value for e in counted}))
             return Decision(
                 verdict(Action.ALERT, _unique_layers(counted),
-                        f"{kinds} evidence; host risk score {score:.1f}", y if is_attack else None),
+                        f"{kinds} evidence; host risk score {score:.1f}", (y if is_attack else None) or sig_class),
                 host_score(),
             )
 

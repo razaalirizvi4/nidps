@@ -158,6 +158,33 @@ def test_disabled_layer_evidence_is_ignored():
     assert arp.verdict.action == Action.PASS
 
 
+def test_hard_sig_block_carries_suricata_classtype():
+    d = _engine().decide([
+        _ev(EvidenceType.SIGNATURE, Layer.L1_SIGNATURE, 1.0, 3.0,
+            flow_id=None, signature_id=2024217, classtype="attempted-recon")
+    ])
+    assert d.verdict.action == Action.BLOCK
+    assert d.verdict.attack_class == "attempted-recon"
+
+
+def test_soft_sig_alert_carries_suricata_classtype():
+    d = _engine().decide([
+        _ev(EvidenceType.SIGNATURE, Layer.L1_SIGNATURE, 0.5, 3.0,
+            classtype="policy-violation")
+    ])
+    assert d.verdict.action == Action.ALERT
+    assert d.verdict.attack_class == "policy-violation"
+
+
+def test_ml_class_takes_priority_over_classtype():
+    d = _engine().decide([
+        _ev(EvidenceType.SIGNATURE, Layer.L1_SIGNATURE, 0.5, 3.0,
+            classtype="attempted-recon"),
+        _cls("DDoS", 0.95),
+    ])
+    assert d.verdict.attack_class == "DDoS"
+
+
 def test_disabling_one_layer_keeps_the_others_working():
     engine = _engine()
     _disable(engine, "detection.layer2_enabled")
