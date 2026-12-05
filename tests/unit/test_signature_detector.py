@@ -35,3 +35,21 @@ def test_analyse_wraps_single_evidence_in_list():
     result = detector.analyse(alert)
     assert len(result) == 1
     assert result[0].strength == 1.0
+
+
+def test_ingest_eve_alert_extracts_classtype():
+    detector = SignatureDetector()
+    alert = {
+        "src_ip": "10.0.0.5",
+        "alert": {"signature_id": 2001219, "severity": 2, "action": "allowed",
+                  "classtype": "attempted-recon"},
+    }
+    evidence = detector.ingestEveAlert(alert)
+    assert evidence.classtype == "attempted-recon"
+
+
+def test_ingest_eve_alert_classtype_none_when_absent():
+    detector = SignatureDetector()
+    alert = {"src_ip": "10.0.0.5", "alert": {"signature_id": 1, "severity": 1, "action": "drop"}}
+    evidence = detector.ingestEveAlert(alert)
+    assert evidence.classtype is None

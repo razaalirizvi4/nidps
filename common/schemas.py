@@ -94,6 +94,7 @@ class Evidence:
     predicted_class: Optional[str] = None
     confidence: Optional[float] = None
     model_id: Optional[int] = None
+    classtype: Optional[str] = None
 
 
 @dataclass
