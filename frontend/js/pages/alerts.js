@@ -25,8 +25,9 @@ function classBadge(classtype, layers = []) {
   let label = classtype;
   let tier = 'info';
   if (!label) {
-    if (layers.includes('L2')) { label = 'anomaly'; tier = 'medium'; }
-    else if (layers.includes('HOST')) { label = 'risk-score'; tier = 'medium'; }
+    if (layers.includes('L1') || layers.includes('ARP')) { label = 'sig-match'; tier = 'low'; }
+    else if (layers.includes('L2')) { label = 'anomaly'; tier = 'medium'; }
+    else if (layers.includes('HOST')) { label = 'risk-score'; tier = 'low'; }
     else return '<span class="muted">—</span>';
   } else {
     const key = label.toLowerCase();
