@@ -162,13 +162,11 @@ Access point data plane & Configured on the device \\ \hline
 
 \begin{itemize}
 \item
-  The decision engine is partly built. It combines evidence into a decaying risk score for each host and decides whether to pass, alert or block (Algorithm~\ref{alg:verdict}). The rest of the logic and its link to the enforcer are still to do.
+  The decision engine is partly built. It combines evidence into a decaying risk score for each host and decides whether to pass, alert or block (Algorithm~\ref{alg:verdict}). Its decisions are passed to the enforcer, but the remaining decision logic is still to do.
 \item
   The dashboard is partly built. It shows the data already written to SQLite, and the remaining screens of Section~\ref{sec:4.8} are still to do.
 \item
   The Layer 3 classifier will use Random Forest or XGBoost on the same 78 features. Below a confidence threshold, a flow is labelled unknown.
-\item
-  The enforcer will turn block decisions into ipset entries, with an allowlist, a rate limit and exponential back-off (Algorithm~\ref{alg:block}).
 \item
   The watchdog will read the heartbeats that every service already publishes and apply the configured failure mode.
 \end{itemize}

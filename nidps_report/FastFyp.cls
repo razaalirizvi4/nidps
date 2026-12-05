@@ -21,6 +21,7 @@
 \RequirePackage{float}
 \RequirePackage{placeins}
 \RequirePackage{rotating}
+\RequirePackage{pdflscape}
 \RequirePackage{fancyhdr}
 \RequirePackage[ruled,vlined,linesnumbered,algochapter]{algorithm2e}
 \RequirePackage{listings}

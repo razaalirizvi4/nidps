@@ -1470,13 +1470,6 @@ Client side & Any modern web browser (Chrome, Firefox, Edge, Safari) & Accessing
 
 \noindent Figure~\ref{fig:erd} shows the entity-relationship diagram. HOST is the central entity: a host has many flow records, evidence items, verdicts and blocks. Each flow record can have several evidence items (one per layer) and at most one final verdict, and a BLOCK verdict creates at most one block entry. Evidence produced by an ML layer refers to the model package that produced it, and calibration states belong to the anomaly model. Administrative actions are linked to the admin user who performed them.
 
-\begin{figure}[!htbp]
-\centering
-\includegraphics[width=\textwidth,height=0.55\textheight,keepaspectratio]{Figures/nidps_erd_chen.png}
-\caption{Entity-relationship diagram of the NIDPS database.}
-\label{fig:erd}
-\end{figure}
-
 \subsection{Data Dictionary}\label{sec:4.9.2}
 
 \noindent The tables below describe every entity. PK denotes a primary key and FK a foreign key. Timestamps are stored in UTC in ISO 8601 format.
@@ -1498,6 +1491,17 @@ locked\_until & DATETIME & NULL & End of lock-out period, if locked \\ \hline
 created\_at / last\_login & DATETIME &  & Account creation and last successful login \\ \hline
 \end{longtable}
 }
+
+\clearpage
+\newgeometry{left=0.8cm,right=0.8cm,top=1.6cm,bottom=0.8cm,headheight=15pt,headsep=0.4cm}
+\begin{landscape}
+\begin{center}
+\includegraphics[width=\linewidth,height=\dimexpr\textheight-3em\relax,keepaspectratio]{Figures/nidps_erd_chen.png}
+\captionof{figure}{Entity-relationship diagram of the NIDPS database.}\label{fig:erd}
+\end{center}
+\end{landscape}
+\clearpage
+\restoregeometry
 
 {\small
 \begin{longtable}{|>{\raggedright\arraybackslash}p{\dimexpr 0.279\linewidth-2\tabcolsep-1.3\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.179\linewidth-2\tabcolsep-1.3\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.238\linewidth-2\tabcolsep-1.3\arrayrulewidth\relax}|>{\raggedright\arraybackslash}p{\dimexpr 0.304\linewidth-2\tabcolsep-1.3\arrayrulewidth\relax}|}
