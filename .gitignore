@@ -55,6 +55,8 @@ config.local.*
 ### Data, models, datasets ###
 data/
 datasets/
+# Bundled self-collected capture archive (~187MB); distributed out-of-band, not via git
+nidps-data.zip
 *.pcap
 *.pcapng
 *.csv.gz
@@ -67,6 +69,10 @@ models/*.h5
 *.db
 *.sqlite
 *.sqlite3
+# SQLite WAL-mode sidecar files (-wal can grow to GBs); never commit them
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
 dump.rdb
 
 ### Logs ###

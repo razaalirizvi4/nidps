@@ -68,6 +68,17 @@ class Enforcer:
         ).fetchone()
         return row[0]
 
+    def _active_block_duration_s(self, host_id: int) -> Optional[int]:
+        """Duration of the host's current non-expired ACTIVE block, or None if it isn't blocked."""
+        now = utc_now_iso()
+        row = self._conn.execute(
+            "SELECT duration_s FROM block_entry "
+            "WHERE host_id = ? AND status = 'ACTIVE' AND expires_at > ? "
+            "ORDER BY start_time DESC LIMIT 1",
+            (host_id, now),
+        ).fetchone()
+        return int(row[0]) if row is not None else None
+
     def _prune_recent_blocks(self, host_ip: str) -> None:
         now = self._now_fn()
         times = self._recent_block_times[host_ip]
@@ -87,6 +98,22 @@ class Enforcer:
             logger.info("block suppressed: %s is allowlisted", host_ip)
             self._write_audit("BLOCK_SKIPPED_ALLOWLIST", host_ip, new_value=verdict.explanation)
             self._conn.commit()
+            return None
+
+        host_id = self._upsert_host(host_ip)
+
+        # Already-active block: a sustained attack keeps producing BLOCK verdicts because Suricata
+        # captures passively and still sees the attacker's packets after the iptables DROP. Refresh
+        # the ipset timeout so the block doesn't lapse mid-attack, but do NOT create a new
+        # block_entry or count a new offence -- otherwise one burst of verdicts escalates the
+        # exponential backoff straight to max_block_s (the "instant 24h block" seen in the lab).
+        active_duration = self._active_block_duration_s(host_id)
+        if active_duration is not None:
+            self._ipset.add(host_ip, active_duration)
+            logger.debug(
+                "block refresh: %s already actively blocked; ipset timeout extended to %ds",
+                host_ip, active_duration,
+            )
             return None
 
         self._prune_recent_blocks(host_ip)
@@ -111,7 +138,6 @@ class Enforcer:
             self._bus.publish(STREAM_VERDICTS, encode_envelope(MessageType.VERDICT, downgraded))
             return None
 
-        host_id = self._upsert_host(host_ip)
         n = self._offence_count_24h(host_id)
         base = self._config_getter("enforcement.base_block_s")
         max_d = self._config_getter("enforcement.max_block_s")

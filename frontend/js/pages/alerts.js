@@ -10,23 +10,45 @@ let selectedId = null;
 const _CLASS_TIERS = {
   critical: ['shellcode-detect', 'trojan-activity', 'exploit-kit',
              'successful-admin', 'successful-dos', 'successful-user',
-             'successful-recon-largescale', 'large-scale-information-leak'],
+             'successful-recon-largescale', 'large-scale-information-leak',
+             // Suricata category strings
+             'a network trojan was detected', 'shellcode detect',
+             'successful administrator privilege gain', 'successful user privilege gain',
+             // Emerging Threats category strings (priority 1)
+             'malware command and control activity detected',
+             'domain observed used for c2 detected',
+             'targeted malicious activity was detected',
+             'exploit kit activity detected', 'successful credential theft detected'],
   high:     ['attempted-admin', 'attempted-user', 'attempted-dos',
              'web-application-attack', 'misc-attack', 'denial-of-service',
-             'network-scan', 'inappropriate-content'],
+             'network-scan', 'inappropriate-content',
+             // Suricata category strings
+             'detection of a network scan', 'detection of a denial of service attack',
+             'attempted denial of service', 'attempted administrator privilege gain',
+             'attempted user privilege gain', 'web application attack'],
   medium:   ['attempted-recon', 'default-login-attempt', 'bad-unknown',
              'protocol-command-decode', 'web-application-activity',
-             'successful-recon-limited', 'system-call-detect'],
+             'successful-recon-limited', 'system-call-detect',
+             // Suricata category strings
+             'potentially bad traffic', 'generic protocol command decode',
+             'attempted information leak', 'information leak', 'default login attempt',
+             // Emerging Threats category strings (priority 2)
+             'attempt to login by a default username and password',
+             'possibly unwanted program detected', 'possible social engineering attempted',
+             'crypto currency mining activity detected',
+             'device retrieving external ip address detected'],
   low:      ['policy-violation', 'misc-activity', 'unusual-client-port-connection',
-             'unsuccessful-user', 'tcp-connection'],
+             'unsuccessful-user', 'tcp-connection',
+             // Suricata category strings
+             'misc activity', 'not suspicious traffic', 'unknown traffic',
+             'potentially unwanted software'],
 };
 
 function classBadge(classtype, layers = []) {
   let label = classtype;
   let tier = 'info';
   if (!label) {
-    if (layers.includes('L1') || layers.includes('ARP')) { label = 'sig-match'; tier = 'low'; }
-    else if (layers.includes('L2')) { label = 'anomaly'; tier = 'medium'; }
+    if (layers.includes('L2')) { label = 'anomaly'; tier = 'medium'; }
     else if (layers.includes('HOST')) { label = 'risk-score'; tier = 'low'; }
     else return '<span class="muted">—</span>';
   } else {

@@ -26,6 +26,11 @@ sudo iptables  -D INPUT   -m set --match-set nidps_blocklist  src -j DROP 2>/dev
 sudo iptables  -D FORWARD -m set --match-set nidps_blocklist  src -j DROP 2>/dev/null && echo "  removed iptables FORWARD rule" || true
 sudo ip6tables -D INPUT   -m set --match-set nidps_blocklist6 src -j DROP 2>/dev/null && echo "  removed ip6tables INPUT rule"  || true
 sudo ip6tables -D FORWARD -m set --match-set nidps_blocklist6 src -j DROP 2>/dev/null && echo "  removed ip6tables FORWARD rule"|| true
+# Truncate Suricata's eve.json. The sigbridge tailer starts at byte offset 0 on boot, so a stale
+# eve.json would be replayed in full on the next start -- re-ingesting old alerts and re-blocking
+# hosts that aren't actually attacking. Services are already stopped (step 1), so this is safe.
+EVE="${NIDPS_EVE_JSON_PATH:-/tmp/eve.json}"
+sudo truncate -s 0 "$EVE" 2>/dev/null && echo "  truncated $EVE" || echo "  $EVE not found (ok)"
 echo ""
 
 # 3. Flush Redis streams

@@ -51,8 +51,14 @@ sudo systemctl start redis-server
 echo "      Redis started."
 
 echo "[2/10] Starting Suricata..."
+# HOME_NET is the sensor host alone, NOT the whole subnet. In this lab the attacker sits on
+# the same /24 as the sensor; if HOME_NET were the subnet, the attacker would fall inside it
+# and the ET ruleset's `$EXTERNAL_NET -> $HTTP_SERVERS` exploit rules (Shellshock, Log4Shell,
+# SQLi, XSS, C2, etc.) could never match an internal source. Scoping HOME_NET to this host
+# makes every other address external, so those rules fire against attacks aimed at us.
 sudo suricata -c nidps/suricata/suricata.yaml -i "$NIDPS_CAPTURE_INTERFACE" -l /tmp \
-  --set "vars.address-groups.HOME_NET=[$NIDPS_HOME_NET]" \
+  --set "vars.address-groups.HOME_NET=[$NIDPS_HOST_IP/32]" \
+  --set "vars.address-groups.DNS_RESOLVER=[$NIDPS_DNS_IP]" \
   > /tmp/nidps-logs/suricata.log 2>&1 &
 echo "      Suricata PID $!"
 
@@ -96,17 +102,40 @@ python3 -m services.decision.main \
 echo "      decision PID $!"
 
 echo "[8/10] Starting enforcer..."
-sudo -E env \
-  PATH="$PATH" \
-  VIRTUAL_ENV="$VIRTUAL_ENV" \
-  NIDPS_DB_PATH="$NIDPS_DB_PATH" \
-  NIDPS_REDIS_URL="$NIDPS_REDIS_URL" \
-  NIDPS_GATEWAY_IP="$NIDPS_GATEWAY_IP" \
-  NIDPS_HOST_IP="$NIDPS_HOST_IP" \
-  NIDPS_DNS_IP="$NIDPS_DNS_IP" \
-  python3 -m services.enforcer.main \
-  > /tmp/nidps-logs/enforcer.log 2>&1 &
-echo "      enforcer PID $!"
+# The enforcer is the only component that turns BLOCK verdicts into real blocks, so a silent
+# startup failure means nothing ever gets blocked while the dashboard still shows BLOCK rows.
+# It has intermittently died at launch on a transient `sudo env` exec error (os error 5), so
+# verify the process actually stays up, retry once, and fail loudly rather than carry on blind.
+start_enforcer() {
+  sudo -E env \
+    PATH="$PATH" \
+    VIRTUAL_ENV="$VIRTUAL_ENV" \
+    NIDPS_DB_PATH="$NIDPS_DB_PATH" \
+    NIDPS_REDIS_URL="$NIDPS_REDIS_URL" \
+    NIDPS_GATEWAY_IP="$NIDPS_GATEWAY_IP" \
+    NIDPS_HOST_IP="$NIDPS_HOST_IP" \
+    NIDPS_DNS_IP="$NIDPS_DNS_IP" \
+    python3 -m services.enforcer.main \
+    > /tmp/nidps-logs/enforcer.log 2>&1 &
+  NIDPS_ENFORCER_PID=$!
+}
+
+NIDPS_ENFORCER_PID=""
+for attempt in 1 2; do
+  start_enforcer
+  sleep 1
+  if kill -0 "$NIDPS_ENFORCER_PID" 2>/dev/null; then
+    break
+  fi
+  echo "      enforcer failed to start (attempt $attempt); see /tmp/nidps-logs/enforcer.log" >&2
+  NIDPS_ENFORCER_PID=""
+done
+if [ -z "$NIDPS_ENFORCER_PID" ]; then
+  echo "ERROR: enforcer did not stay up after 2 attempts -- BLOCK verdicts will NOT be enforced." >&2
+  tail -n 5 /tmp/nidps-logs/enforcer.log >&2 || true
+  exit 1
+fi
+echo "      enforcer PID $NIDPS_ENFORCER_PID"
 
 echo "[9/10] Starting dashboard backend..."
 python3 -m services.dashboard.main \

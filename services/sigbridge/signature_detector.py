@@ -33,7 +33,7 @@ class SignatureDetector(Detector):
             strength=severity_to_strength(severity, action),
             weight=0.0,  # services/sigbridge/main.py fills this from risk.weight_signature
             signature_id=alert_block.get("signature_id"),
-            classtype=alert_block.get("classtype"),
+            classtype=alert_block.get("category") or None,
         )
 
     def analyse(self, item: dict) -> Optional[list]:

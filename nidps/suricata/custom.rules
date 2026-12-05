@@ -1,15 +1,22 @@
 # SSH brute force: >=5 new connections to tcp/22 from one source in 60s
 alert tcp any any -> any 22 (msg:"NIDPS-CUSTOM SSH brute force attempt"; flags:S; flow:to_server; threshold:type threshold, track by_src, count 5, seconds 60; classtype:default-login-attempt; sid:9000001; rev:2;)
 
-# Port scan: >=20 distinct destination ports from one source in 10s
-alert tcp any any -> any any (msg:"NIDPS-CUSTOM Port scan detected"; flags:S; flow:to_server; threshold:type threshold, track by_src, count 20, seconds 10; classtype:network-scan; sid:9000002; rev:2;)
+# Port scan: many SYNs aimed AT the protected host ($HOME_NET) from one source in 10s. Scoped to
+# $HOME_NET as the destination so a LAN device's normal outbound fan-out (browsing/streaming opens
+# hundreds of connections to EXTERNAL servers) no longer counts -- only SYNs directed at the sensor
+# do. Suricata's threshold counts events, not distinct ports, so destination-scoping is what
+# separates a scan of the sensor from ordinary client traffic.
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"NIDPS-CUSTOM Port scan detected"; flags:S; flow:to_server; threshold:type threshold, track by_src, count 200, seconds 10; classtype:network-scan; sid:9000002; rev:4;)
 
-# DNS spoofing: a DNS response arriving from any source other than the AP's own resolver
-# NOTE: replace 192.168.56.1 with this host's actual IP on the lab network before use.
-alert udp !192.168.56.1 53 -> any any (msg:"NIDPS-CUSTOM Unexpected DNS response source"; classtype:bad-unknown; sid:9000003; rev:2;)
+# DNS spoofing: a DNS response (src port 53) from any source other than the network's real
+# resolver. $DNS_RESOLVER is set from the auto-detected NIDPS_DNS_IP at startup (see start.sh);
+# the suricata.yaml fallback is only used when running suricata against this file directly.
+alert udp !$DNS_RESOLVER 53 -> any any (msg:"NIDPS-CUSTOM Unexpected DNS response source"; classtype:bad-unknown; sid:9000003; rev:3;)
 
-# SYN flood: SYNs to one destination well above a calibrated baseline rate
-alert tcp any any -> any any (msg:"NIDPS-CUSTOM Possible SYN flood"; flags:S; threshold:type threshold, track by_dst, count 100, seconds 10; classtype:denial-of-service; sid:9000004; rev:2;)
+# SYN flood: SYNs aimed at the protected host ($HOME_NET) well above a calibrated baseline rate.
+# Scoped to $HOME_NET as the destination for the same reason as the port-scan rule above -- a LAN
+# device's bursty outbound traffic to external servers shouldn't read as a flood of the sensor.
+alert tcp $EXTERNAL_NET any -> $HOME_NET any (msg:"NIDPS-CUSTOM Possible SYN flood"; flags:S; threshold:type threshold, track by_dst, count 500, seconds 10; classtype:denial-of-service; sid:9000004; rev:4;)
 
 # Known-bad JA3: placeholder entry, filled in once Task 11's one-time
 # capture step records this lab's actual "known-bad" JA3 hash.

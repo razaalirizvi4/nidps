@@ -11,8 +11,11 @@ actually enforced; without it the sets are just bookkeeping and no traffic is dr
 from __future__ import annotations
 
 import ipaddress
+import logging
 import subprocess
 from typing import Callable, Optional
+
+logger = logging.getLogger("enforcer.ipset")
 
 Runner = Callable[[list], object]
 
@@ -35,17 +38,30 @@ class IpsetClient:
     def run(self, argv: list) -> object:
         return self._runner(argv)
 
+    def _run_checked(self, argv: list) -> object:
+        """Like run(), but log a warning on a non-zero exit so a failing ipset/iptables write
+        isn't swallowed silently (the failure mode behind a mysteriously empty blocklist)."""
+        result = self._runner(argv)
+        rc = getattr(result, "returncode", 0)
+        if rc not in (0, None):
+            stderr = (getattr(result, "stderr", "") or "").strip()
+            logger.warning(
+                "command failed (rc=%s): %s%s",
+                rc, " ".join(map(str, argv)), f" -- {stderr}" if stderr else "",
+            )
+        return result
+
     def _set_for(self, ip: str) -> str:
         if ipaddress.ip_address(ip).version == 6:
             return self._set_name_v6
         return self._set_name_v4
 
     def ensure_set_exists(self) -> None:
-        self.run([
+        self._run_checked([
             "ipset", "create", self._set_name_v4, "hash:ip",
             "family", "inet", "timeout", "0", "-exist",
         ])
-        self.run([
+        self._run_checked([
             "ipset", "create", self._set_name_v6, "hash:ip",
             "family", "inet6", "timeout", "0", "-exist",
         ])
@@ -59,10 +75,10 @@ class IpsetClient:
                 rule = ["-m", "set", "--match-set", set_name, "src", "-j", "DROP"]
                 check = self.run([binary, "-C", chain, *rule])
                 if getattr(check, "returncode", 1) != 0:
-                    self.run([binary, "-I", chain, *rule])
+                    self._run_checked([binary, "-I", chain, *rule])
 
     def add(self, ip: str, timeout_s: int) -> None:
-        self.run(["ipset", "add", self._set_for(ip), ip, "timeout", str(int(timeout_s)), "-exist"])
+        self._run_checked(["ipset", "add", self._set_for(ip), ip, "timeout", str(int(timeout_s)), "-exist"])
 
     def remove(self, ip: str) -> None:
-        self.run(["ipset", "del", self._set_for(ip), ip])
+        self._run_checked(["ipset", "del", self._set_for(ip), ip])

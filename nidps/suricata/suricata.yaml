@@ -17,6 +17,10 @@ vars:
     SMTP_SERVERS: "$HOME_NET"
     SQL_SERVERS: "$HOME_NET"
     DNS_SERVERS: "$HOME_NET"
+    # The network's real DNS resolver, used by custom rule 9000003 to flag DNS responses from any
+    # other source. start.sh overrides this via --set from the auto-detected NIDPS_DNS_IP; the
+    # value below is only a fallback for running suricata against this file directly.
+    DNS_RESOLVER: "[192.168.100.1]"
     TELNET_SERVERS: "$HOME_NET"
     FTP_SERVERS: "$HOME_NET"
     MODBUS_CLIENT: "$HOME_NET"
