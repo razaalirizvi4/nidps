@@ -5,7 +5,6 @@ import { statusPill, escapeHtml } from '../components/status.js';
 import { icon } from '../icons.js';
 
 let allAlerts = [];
-let selectedId = null;
 
 const _CLASS_TIERS = {
   critical: ['shellcode-detect', 'trojan-activity', 'exploit-kit',
@@ -64,25 +63,44 @@ const _LEGEND_HTML = ['critical', 'high', 'medium', 'low', 'info']
   .map((t) => `<span class="class-badge" style="color:var(--sev-${t})">${t}</span>`)
   .join('');
 
-function detailHtml(alert, evidence) {
-  if (!alert) return pane('ALERT EVIDENCE', '<p class="muted">select an alert to inspect evidence</p>', { className: 'detail' });
+function showEvidenceModal(alert, evidence) {
+  if (!alert) return;
   const tone = alert.decision === 'BLOCK' ? 'red' : alert.decision === 'PASS' ? 'green' : 'amber';
   const evidenceLines = evidence
-    .map((e) => `<b>LAYER ${escapeHtml(e.layer)}</b><span>${e.evidence_type === 'SIGNATURE' ? `signature match / rule sid ${escapeHtml(e.signature_id ?? '—')}` : e.predicted_class ? `predicted class: ${escapeHtml(e.predicted_class)} / confidence ${escapeHtml(e.confidence ?? '—')}` : `anomaly score: ${escapeHtml(e.score ?? '—')}`}</span>`)
+    .map((e) => `<b>layer ${escapeHtml(e.layer)}</b><span>${e.evidence_type === 'SIGNATURE' ? `signature match / rule sid ${escapeHtml(e.signature_id ?? '—')}` : e.predicted_class ? `predicted class: ${escapeHtml(e.predicted_class)} / confidence ${escapeHtml(e.confidence ?? '—')}` : `anomaly score: ${escapeHtml(e.score ?? '—')}`}</span>`)
     .join('');
-  return pane(
-    'ALERT EVIDENCE',
-    `<p class="muted">event ${escapeHtml(alert.time || alert.created_at || '')}</p>
-     <p><b>${escapeHtml(alert.attack_class || 'UNKNOWN')}</b><br/>${escapeHtml(alert.host_ip)} → ${escapeHtml(alert.dst || '—')}</p>
-     <div class="evidence">
-       <p>${statusPill(`final verdict: ${alert.decision}`, tone)}</p>
-       <p>risk score <b class="amber">${escapeHtml(alert.risk ?? '—')}/100</b></p>
-       <hr/>
-       ${evidenceLines || '<span class="muted">no evidence rows recorded</span>'}
-     </div>
-     <p class="pane-note">decision made because signature and model evidence exceeded the configured host risk threshold.</p>`,
-    { className: 'detail' },
-  );
+
+  const backdrop = document.createElement('div');
+  backdrop.className = 'dialog-backdrop';
+  backdrop.innerHTML = `
+    <div class="dialog-box evidence-modal-box" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
+      <header>
+        <span id="evidence-title">[ ALERT EVIDENCE ]</span>
+        <button class="dialog-close" id="evidence-close" aria-label="Close">${icon('x', { size: 14 })}</button>
+      </header>
+      <div class="evidence-modal-body">
+        <p class="muted">event ${escapeHtml(alert.time || alert.created_at || '')}</p>
+        <p><b>${escapeHtml(alert.attack_class || 'UNKNOWN')}</b><br/>${escapeHtml(alert.host_ip)} → ${escapeHtml(alert.dst || '—')}</p>
+        <div class="evidence">
+          <p>${statusPill(`final verdict: ${alert.decision}`, tone)}</p>
+          <p>risk score <b class="amber">${escapeHtml(alert.risk ?? '—')}/100</b></p>
+          <hr/>
+          ${evidenceLines || '<span class="muted">no evidence rows recorded</span>'}
+        </div>
+        <p class="pane-note">decision made because signature and model evidence exceeded the configured host risk threshold.</p>
+      </div>
+    </div>`;
+  document.body.appendChild(backdrop);
+
+  function close() {
+    document.removeEventListener('keydown', onKey);
+    backdrop.remove();
+  }
+  function onKey(e) { if (e.key === 'Escape') close(); }
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop || e.target.closest('#evidence-close')) close();
+  });
+  document.addEventListener('keydown', onKey);
 }
 
 async function renderList(root, query = '') {
@@ -106,38 +124,32 @@ async function renderList(root, query = '') {
      </div>
      <div class="class-legend">${_LEGEND_HTML}</div>
      ${table(['Time', 'Source', 'Destination', 'Classification', 'Layer', 'Conf.', 'Verdict'], rows, {
-       rowAttrs: (row, i) => `data-verdict-id="${filtered[i].verdict_id}" class="${filtered[i].verdict_id === selectedId ? 'row-selected' : ''}"`,
+       rowAttrs: (row, i) => `data-verdict-id="${filtered[i].verdict_id}"`,
        wrapClassName: 'scroll-y',
      })}`,
-    { className: 'grow' },
+    {},
   );
   root.querySelector('#alert-filter').addEventListener('input', (e) => renderList(root, e.target.value));
 }
 
-async function selectAlert(root, verdictId) {
-  selectedId = verdictId;
+async function selectAlert(verdictId) {
   const alert = allAlerts.find((a) => a.verdict_id === verdictId);
   const evidence = await api.getAlertEvidence(verdictId);
-  root.querySelector('#alert-detail').innerHTML = detailHtml(alert, evidence);
+  showEvidenceModal(alert, evidence);
 }
 
 export async function renderAlerts(root) {
   allAlerts = await api.getAlerts();
-  selectedId = allAlerts[1]?.verdict_id ?? allAlerts[0]?.verdict_id ?? null;
 
   root.innerHTML = `
     <div class="page-intro"><div><h1>Intrusion Alerts</h1></div></div>
-    <div class="content-split">
-      <div id="alerts-list"></div>
-      <div id="alert-detail"></div>
-    </div>`;
+    <div id="alerts-list"></div>`;
 
   await renderList(root);
-  if (selectedId != null) await selectAlert(root, selectedId);
 
   function onClick(e) {
     const row = e.target.closest('tr[data-verdict-id]');
-    if (row) selectAlert(root, Number(row.dataset.verdictId));
+    if (row) selectAlert(Number(row.dataset.verdictId));
   }
   root.addEventListener('click', onClick);
   return () => root.removeEventListener('click', onClick);

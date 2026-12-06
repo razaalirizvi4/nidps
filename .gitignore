@@ -52,6 +52,9 @@ build/
 *.local
 config.local.*
 
+### macOS-only scripts (not for the team's Linux machines) ###
+start_mac.sh
+
 ### Data, models, datasets ###
 data/
 datasets/

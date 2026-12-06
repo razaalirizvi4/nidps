@@ -146,6 +146,11 @@
 .dialog-box > p { margin: 0; padding: 18px; color: var(--text); font-size: 14px; line-height: 1.5; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 0 18px 18px; }
 
+.evidence-modal-box { width: min(580px, 100%); }
+.evidence-modal-body { padding: 18px; display: grid; gap: 14px; }
+.evidence-modal-body > p { margin: 0; }
+.evidence-modal-body .evidence { margin: 0 !important; }
+
 @media (max-width: 900px) {
   .summary-line { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .summary-line > div:nth-child(2) { border: 0; }
