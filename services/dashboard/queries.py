@@ -49,7 +49,15 @@ def alert_evidence(conn: sqlite3.Connection, verdict_id: int) -> list[dict]:
         """SELECT evidence.layer, evidence.evidence_type, evidence.signature_id, evidence.score,
                   evidence.predicted_class, evidence.confidence, evidence.weight, evidence.created_at
            FROM evidence
-           JOIN verdict ON verdict.flow_id = evidence.flow_id OR verdict.host_id = evidence.host_id
+           JOIN verdict ON (
+               (verdict.flow_id IS NOT NULL AND evidence.flow_id = verdict.flow_id)
+               OR
+               (verdict.flow_id IS NULL
+                AND evidence.host_id = verdict.host_id
+                AND julianday(evidence.created_at) BETWEEN
+                    julianday(verdict.created_at) - 120.0/86400
+                    AND julianday(verdict.created_at) + 10.0/86400)
+           )
            WHERE verdict.verdict_id = ?
            ORDER BY evidence.created_at""",
         (verdict_id,),

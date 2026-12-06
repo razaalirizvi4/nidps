@@ -151,6 +151,12 @@
 .evidence-modal-body > p { margin: 0; }
 .evidence-modal-body .evidence { margin: 0 !important; }
 
+.host-alerts-modal-box { width: min(780px, 100%); }
+.host-alerts-modal-body { padding: 18px; display: grid; gap: 14px; }
+.host-alerts-modal-body > p { margin: 0; }
+.host-alerts-table { border: 1px solid var(--rule); max-height: 420px; overflow-y: auto; }
+.host-alerts-table thead th { position: sticky; top: 0; z-index: 1; }
+
 @media (max-width: 900px) {
   .summary-line { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .summary-line > div:nth-child(2) { border: 0; }
