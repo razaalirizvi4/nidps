@@ -132,9 +132,14 @@ function worstVerdict(group) {
   return 'PASS';
 }
 
-const _LEGEND_HTML = Object.entries(_FAMILIES)
-  .map(([, f]) => `<span class="class-badge" style="color:${f.accent}">${f.label}</span>`)
-  .join('');
+function renderLegend(activeFamily) {
+  const isAll = activeFamily === null;
+  const allBtn = `<button class="legend-btn${isAll ? ' active' : ''}" data-family="">all</button>`;
+  const familyBtns = Object.entries(_FAMILIES)
+    .map(([key, f]) => `<button class="legend-btn${activeFamily === key ? ' active' : ''}" data-family="${key}" style="color:${f.accent};background:${f.bg}">${f.label}</button>`)
+    .join('');
+  return allBtn + familyBtns;
+}
 
 function showHostAlertsModal(ip, alerts) {
   const alertRows = alerts.map((a) => {
@@ -241,54 +246,82 @@ function showEvidenceModal(alert, evidence) {
   document.addEventListener('keydown', onKey);
 }
 
-async function renderList(root, query = '') {
-  const filtered = allAlerts.filter(
+async function renderList(root, query = '', familyFilter = null) {
+  const textFiltered = allAlerts.filter(
     (a) => a.host_ip.includes(query) ||
            (a.attack_class || '').toLowerCase().includes(query.toLowerCase()) ||
            a.decision.toLowerCase().includes(query.toLowerCase()),
   );
 
   const groups = new Map();
-  for (const a of filtered) {
+  for (const a of textFiltered) {
     if (!groups.has(a.host_ip)) groups.set(a.host_ip, []);
     groups.get(a.host_ip).push(a);
   }
-  const groupEntries = [...groups.entries()];
+
+  let groupEntries = [...groups.entries()];
+  if (familyFilter) {
+    groupEntries = groupEntries.filter(([, group]) => worstFamily(group) === familyFilter);
+  }
+  const filteredCount = groupEntries.reduce((sum, [, group]) => sum + group.length, 0);
 
   const rows = groupEntries.map(([ip, group]) => {
     const latest = group[0];
-    const verdict = worstVerdict(group);
-    const tone = verdict === 'BLOCK' ? 'red' : verdict === 'PASS' ? 'green' : 'amber';
-    const layers = [...new Set(group.flatMap((a) => a.layers || []))].join(', ') || '—';
     return [
       escapeHtml(latest.time || latest.created_at || ''),
       escapeHtml(ip),
       String(group.length),
       worstClassBadge(group),
-      escapeHtml(layers),
-      statusPill(verdict, tone),
     ];
   });
 
-  root.querySelector('#alerts-list').innerHTML = pane(
-    'DETECTION RESULTS',
-    `<div class="filter-row">
-       <div class="input-wrap">${icon('search')}<input id="alert-filter" aria-label="Filter alerts" placeholder="filter IP, type, verdict" value="${escapeHtml(query)}"/></div>
-       <span class="muted">${groupEntries.length} source${groupEntries.length !== 1 ? 's' : ''} · ${filtered.length} events</span>
-     </div>
-     <div class="class-legend">${_LEGEND_HTML}</div>
-     ${table(['Last Seen', 'Source IP', 'Alerts', 'Worst Class', 'Layers', 'Verdict'], rows, {
-       rowAttrs: (row, i) => {
-         const [ip, group] = groupEntries[i];
-         const family = worstFamily(group);
-         const style = family ? ` style="background:${_FAMILIES[family].bg}"` : '';
-         return `data-host-ip="${escapeHtml(ip)}"${style}`;
-       },
-       wrapClassName: 'scroll-y',
-     })}`,
-    {},
+  const alertsList = root.querySelector('#alerts-list');
+  if (!alertsList.querySelector('#alert-filter')) {
+    alertsList.innerHTML = pane(
+      'DETECTION RESULTS',
+      `<div class="filter-row">
+         <div class="input-wrap">${icon('search')}<input id="alert-filter" aria-label="Filter alerts" placeholder="filter IP, type, verdict"/></div>
+         <span id="alert-count" class="muted"></span>
+       </div>
+       <div id="class-legend" class="class-legend"></div>
+       <div id="alert-results"></div>`,
+      {},
+    );
+    alertsList.querySelector('#alert-filter').addEventListener('input', (e) => {
+      const legend = alertsList.querySelector('#class-legend');
+      const active = legend.dataset.activeFamily || null;
+      renderList(root, e.target.value, active);
+    });
+    alertsList.querySelector('#class-legend').addEventListener('click', (e) => {
+      const btn = e.target.closest('.legend-btn');
+      if (!btn) return;
+      const clicked = btn.dataset.family;
+      const legend = alertsList.querySelector('#class-legend');
+      const current = legend.dataset.activeFamily || null;
+      const newFamily = !clicked ? null : clicked === current ? null : clicked;
+      renderList(root, alertsList.querySelector('#alert-filter').value, newFamily);
+    });
+  }
+
+  const legendEl = alertsList.querySelector('#class-legend');
+  legendEl.dataset.activeFamily = familyFilter || '';
+  legendEl.innerHTML = renderLegend(familyFilter);
+
+  alertsList.querySelector('#alert-count').textContent =
+    `${groupEntries.length} source${groupEntries.length !== 1 ? 's' : ''} · ${filteredCount} events`;
+  alertsList.querySelector('#alert-results').innerHTML = table(
+    ['Last Seen', 'Source IP', 'Alerts', 'Worst Class'],
+    rows,
+    {
+      rowAttrs: (row, i) => {
+        const [ip, group] = groupEntries[i];
+        const family = worstFamily(group);
+        const style = family ? ` style="background:${_FAMILIES[family].bg}"` : '';
+        return `data-host-ip="${escapeHtml(ip)}"${style}`;
+      },
+      wrapClassName: 'scroll-y',
+    },
   );
-  root.querySelector('#alert-filter').addEventListener('input', (e) => renderList(root, e.target.value));
 }
 
 export async function renderAlerts(root) {

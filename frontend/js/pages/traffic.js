@@ -31,15 +31,20 @@ export async function renderTraffic(root) {
       `<span class="${Number(h.risk_score) > 60 ? 'red' : ''}">${escapeHtml(h.risk_score ?? 0)}</span>`,
       escapeHtml(h.last_seen || '—'),
     ]);
-    root.querySelector('#devices-pane').innerHTML = pane(
-      'CONNECTED DEVICES AND FLOWS',
-      `<div class="filter-row">
-         <div class="input-wrap">${icon('search')}<input id="device-filter" aria-label="Filter devices" placeholder="filter by host or IP" value="${escapeHtml(query)}"/></div>
-         <span class="muted">showing ${shown.length} / ${hosts.length}</span>
-       </div>
-       ${table(['Device / IP', 'Hostname', 'Risk', 'Last Activity'], rows)}`,
-    );
-    root.querySelector('#device-filter').addEventListener('input', (e) => renderDevices(e.target.value));
+    const devicesPane = root.querySelector('#devices-pane');
+    if (!devicesPane.querySelector('#device-filter')) {
+      devicesPane.innerHTML = pane(
+        'CONNECTED DEVICES AND FLOWS',
+        `<div class="filter-row">
+           <div class="input-wrap">${icon('search')}<input id="device-filter" aria-label="Filter devices" placeholder="filter by host or IP"/></div>
+           <span id="device-count" class="muted"></span>
+         </div>
+         <div id="device-results"></div>`,
+      );
+      devicesPane.querySelector('#device-filter').addEventListener('input', (e) => renderDevices(e.target.value));
+    }
+    devicesPane.querySelector('#device-count').textContent = `showing ${shown.length} / ${hosts.length}`;
+    devicesPane.querySelector('#device-results').innerHTML = table(['Device / IP', 'Hostname', 'Risk', 'Last Activity'], rows);
   }
   renderDevices();
 
