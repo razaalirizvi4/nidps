@@ -5,6 +5,7 @@ entries (FR-7.3) from NIDPS_HOST_IP / NIDPS_GATEWAY_IP / NIDPS_DNS_IP at startup
 from __future__ import annotations
 
 import os
+import sys
 import time
 from typing import Optional
 
@@ -67,7 +68,14 @@ def run(
         )
     allowlist.seed_system_entries(nidps_ip=nidps_ip, gateway_ip=gateway_ip, dns_ip=dns_ip)
 
-    ipset_client = IpsetClient(runner=ipset_runner) if ipset_runner else IpsetClient()
+    if sys.platform == "darwin" and not ipset_runner:
+        try:
+            from services.enforcer.pfctl_client import PfctlClient
+            ipset_client = PfctlClient()
+        except ImportError:
+            ipset_client = IpsetClient()
+    else:
+        ipset_client = IpsetClient(runner=ipset_runner) if ipset_runner else IpsetClient()
     ipset_client.ensure_set_exists()
     ipset_client.ensure_firewall_rules()
 
