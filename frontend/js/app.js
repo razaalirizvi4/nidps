@@ -23,7 +23,7 @@ function applyTheme() {
 function sidebarHtml(active) {
   return `
     <aside class="sidebar">
-      <div class="brand"><strong>NIDPS</strong></div>
+      <div class="brand"><img class="brand-logo" src="assets/logo.png" alt=""/><strong>NIDPS</strong></div>
       <nav aria-label="Primary navigation">
         ${PAGES.map(
           ([id, label, iconName]) => `

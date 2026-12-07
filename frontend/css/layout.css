@@ -12,9 +12,9 @@
   min-height: 100vh;
   background: var(--panel);
 }
-.brand { padding: 0 20px 20px; border-bottom: 1px solid var(--rule); }
+.brand { padding: 0 20px 20px; border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 10px; }
+.brand-logo { height: 36px; width: auto; object-fit: contain; mix-blend-mode: lighten; flex-shrink: 0; }
 .brand strong { display: block; color: var(--text); font: 600 20px var(--mono); }
-.brand strong::after { content: '\258C'; color: var(--accent); margin-left: 4px; }
 
 nav { display: grid; gap: 2px; padding-top: 16px; }
 nav button, .side-bottom button {

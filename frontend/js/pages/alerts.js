@@ -205,8 +205,27 @@ function showEvidenceModal(alert, evidence) {
   if (!alert) return;
   const tone = alert.decision === 'BLOCK' ? 'red' : alert.decision === 'PASS' ? 'green' : 'amber';
   const evidenceLines = evidence
-    .map((e) => `<b>layer ${escapeHtml(e.layer)}</b><span>${e.evidence_type === 'SIGNATURE' ? `signature match / rule sid ${escapeHtml(e.signature_id ?? '—')}` : e.predicted_class ? `predicted class: ${escapeHtml(e.predicted_class)} / confidence ${escapeHtml(e.confidence ?? '—')}` : `anomaly score: ${escapeHtml(e.score ?? '—')}`}</span>`)
+    .map((e) => {
+      let detail;
+      if (e.evidence_type === 'SIGNATURE') {
+        detail = `signature match${e.signature_id ? ` / rule sid ${escapeHtml(String(e.signature_id))}` : ''}`;
+      } else if (e.predicted_class) {
+        detail = `predicted class: ${escapeHtml(e.predicted_class)} / confidence ${escapeHtml(String(e.confidence ?? '—'))}`;
+      } else {
+        detail = `anomaly score: ${escapeHtml(String(e.score ?? '—'))}`;
+      }
+      return `<b>layer ${escapeHtml(e.layer)}</b><span>${detail}</span>`;
+    })
     .join('');
+
+  // Attack class: null means the anomaly detector flagged it without a specific class label
+  const classLabel = alert.attack_class || 'unclassified (anomaly)';
+  const flow = alert.dst
+    ? `${escapeHtml(alert.host_ip)} → ${escapeHtml(alert.dst)}`
+    : escapeHtml(alert.host_ip);
+  const riskHtml = alert.risk != null
+    ? `<p>risk score <b class="amber">${escapeHtml(String(alert.risk))}/100</b></p>`
+    : '';
 
   const backdrop = document.createElement('div');
   backdrop.className = 'dialog-backdrop';
@@ -218,14 +237,13 @@ function showEvidenceModal(alert, evidence) {
       </header>
       <div class="evidence-modal-body">
         <p class="muted">event ${escapeHtml(alert.time || alert.created_at || '')}</p>
-        <p><b>${escapeHtml(alert.attack_class || 'UNKNOWN')}</b><br/>${escapeHtml(alert.host_ip)} → ${escapeHtml(alert.dst || '—')}</p>
+        <p><b>${escapeHtml(classLabel)}</b><br/>${flow}</p>
         <div class="evidence">
           <p>${statusPill(`final verdict: ${alert.decision}`, tone)}</p>
-          <p>risk score <b class="amber">${escapeHtml(alert.risk ?? '—')}/100</b></p>
+          ${riskHtml}
           <hr/>
           ${evidenceLines || '<span class="muted">no evidence rows recorded</span>'}
         </div>
-        <p class="pane-note">decision made because signature and model evidence exceeded the configured host risk threshold.</p>
       </div>
     </div>`;
   document.body.appendChild(backdrop);

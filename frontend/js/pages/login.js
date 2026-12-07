@@ -6,7 +6,7 @@ export function renderLogin(root, onSuccess) {
     <main class="login">
       <div class="login-box">
         <div class="login-scanline"></div>
-        <div class="brand"><strong>NIDPS</strong></div>
+        <div class="brand"><img class="brand-logo" src="assets/logo.png" alt=""/><strong>NIDPS</strong></div>
         <p class="muted">authentication required</p>
         <form id="login-form">
           <label for="username">USERNAME
