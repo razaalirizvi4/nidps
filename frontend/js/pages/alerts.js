@@ -3,8 +3,16 @@ import { pane } from '../components/pane.js';
 import { table } from '../components/table.js';
 import { statusPill, escapeHtml } from '../components/status.js';
 import { icon } from '../icons.js';
+import { termButton } from '../components/button.js';
 
 let allAlerts = [];
+const PAGE_SIZE = 50; // mirrors services/dashboard/api.py's default `limit`
+// Pages already fetched, in order (pages[0] is newest). Next re-fetches via the keyset cursor
+// only when it needs a page past what's cached; Prev just steps back through the cache -- no
+// backend support needed for "give me newer rows", which keyset pagination doesn't provide.
+let pages = [];
+let pageIndex = 0;
+let exhausted = false; // true once a fetch for the next page came back short/empty
 
 // Attack families from the project's unified taxonomy (report Table 5.1).
 const _FAMILIES = {
@@ -302,7 +310,12 @@ async function renderList(root, query = '', familyFilter = null) {
          <span id="alert-count" class="muted"></span>
        </div>
        <div id="class-legend" class="class-legend"></div>
-       <div id="alert-results"></div>`,
+       <div id="alert-results"></div>
+       <div class="filter-row" id="alert-pager">
+         <span id="alert-prev">${termButton('‹ prev')}</span>
+         <span id="alert-page-label" class="muted"></span>
+         <span id="alert-next">${termButton('next ›')}</span>
+       </div>`,
       {},
     );
     alertsList.querySelector('#alert-filter').addEventListener('input', (e) => {
@@ -319,6 +332,8 @@ async function renderList(root, query = '', familyFilter = null) {
       const newFamily = !clicked ? null : clicked === current ? null : clicked;
       renderList(root, alertsList.querySelector('#alert-filter').value, newFamily);
     });
+    alertsList.querySelector('#alert-prev').addEventListener('click', () => goToPage(root, -1));
+    alertsList.querySelector('#alert-next').addEventListener('click', () => goToPage(root, 1));
   }
 
   const legendEl = alertsList.querySelector('#class-legend');
@@ -340,12 +355,53 @@ async function renderList(root, query = '', familyFilter = null) {
       wrapClassName: 'scroll-y',
     },
   );
+
+  alertsList.querySelector('#alert-prev button').disabled = pageIndex === 0;
+  alertsList.querySelector('#alert-next button').disabled = pageIndex >= pages.length - 1 && exhausted;
+  alertsList.querySelector('#alert-page-label').textContent = `page ${pageIndex + 1}`;
+}
+
+// Steps to an already-cached page (direction -1/+1), or fetches the next page via the keyset
+// cursor from the last row of the last cached page when stepping past what's cached. Preserves
+// the current filter/family-legend selection across the page change.
+async function goToPage(root, direction) {
+  const alertsList = root.querySelector('#alerts-list');
+  const query = alertsList.querySelector('#alert-filter')?.value || '';
+  const activeFamily = alertsList.querySelector('#class-legend')?.dataset.activeFamily || null;
+
+  if (direction < 0) {
+    if (pageIndex === 0) return;
+    pageIndex -= 1;
+  } else {
+    if (pageIndex < pages.length - 1) {
+      pageIndex += 1;
+    } else if (!exhausted) {
+      const lastPage = pages[pages.length - 1];
+      const last = lastPage[lastPage.length - 1];
+      const nextPage = await api.getAlerts({
+        before_created_at: last.created_at,
+        before_verdict_id: last.verdict_id,
+      });
+      if (nextPage.length === 0) {
+        exhausted = true;
+        return;
+      }
+      pages.push(nextPage);
+      pageIndex = pages.length - 1;
+      if (nextPage.length < PAGE_SIZE) exhausted = true;
+    } else {
+      return;
+    }
+  }
+  allAlerts = pages[pageIndex];
+  await renderList(root, query, activeFamily);
 }
 
 export async function renderAlerts(root) {
-  // No page cap: fetch every alert (since=epoch hits list_alerts' existing "since given -> no
-  // LIMIT" path) rather than paging through a fixed-size window.
-  allAlerts = await api.getAlerts({ since: '1970-01-01T00:00:00Z' });
+  pages = [await api.getAlerts()]; // first page, PAGE_SIZE rows via the backend's default limit
+  pageIndex = 0;
+  exhausted = pages[0].length < PAGE_SIZE;
+  allAlerts = pages[0];
 
   root.innerHTML = `
 
