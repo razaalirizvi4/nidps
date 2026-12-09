@@ -26,7 +26,7 @@ function detectFamily(classtype, layers = []) {
       ['network-scan', 'attempted-recon', 'successful-recon', 'reconnaissance'].some(s => k.includes(s)))
     return 'recon';
   if (/\b(brute|patator|dictionary)\b/.test(k) ||
-      ['default-login-attempt', 'brute force'].some(s => k.includes(s)))
+      ['default-login-attempt', 'attempt to login', 'brute force'].some(s => k.includes(s)))
     return 'brute-force';
   if (/\b(bot|trojan|c2|mirai|beacon|malware|command.and.control)\b/.test(k) ||
       ['botnet / c2', 'exploit kit activity'].some(s => k.includes(s)))
@@ -245,7 +245,8 @@ export async function renderOverview(root) {
     </div>
   `;
 
-  const alerts = await api.getAlerts();
+  const sinceIso = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const alerts = await api.getAlerts({ since: sinceIso });
 
   renderTimeline(alerts);
   renderDonut(alerts);
