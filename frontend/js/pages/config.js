@@ -35,7 +35,7 @@ function layersBody(rows) {
       const enabled = pendingValues[row.key] ?? row.value;
       return `
         <div class="config-row">
-          <div><b>LAYER ${i + 1} — ${escapeHtml(row.label || row.key)}</b></div>
+          <div><b>LAYER ${i + 1}: ${escapeHtml(row.label || row.key)}</b></div>
           <div class="config-status-actions">
             ${statusPill(enabled ? 'running' : 'disabled', enabled ? 'green' : 'red')}
             ${termButton(`[ ${enabled ? 'ENABLED' : 'DISABLED'} ]`, { action: 'toggle-layer', data: { key: row.key }, active: enabled })}
@@ -53,7 +53,7 @@ function thresholdsBody(rows) {
         <td>${escapeHtml((row.label || row.key).toUpperCase())}</td>
         <td><input class="small-input" data-threshold="${row.key}" value="${escapeHtml(pendingValues[row.key] ?? row.value)}"/></td>
         <td>${escapeHtml(row.default)}</td>
-        <td>${row.min_value != null ? `${row.min_value} — ${row.max_value}` : 'read-only demo'}</td>
+        <td>${row.min_value != null ? `${row.min_value} — ${row.max_value}` : '—'}</td>
       </tr>`,
     )
     .join('');
@@ -89,15 +89,7 @@ function preventionBody(rows) {
        <p class="pane-note amber">fail-closed may interrupt network connectivity. explicit confirmation is required before applying.</p>
        ${actionsHtml()}`,
     )}
-    ${pane(
-      'WATCHDOG SETTINGS',
-      `<div class="config-grid">
-         <span>STATUS</span><b class="green">ACTIVE</b>
-         <span>HEALTH-CHECK INTERVAL</span><b>30s</b>
-         <span>MISSED-CHECK THRESHOLD</span><b>3 checks</b>
-         <span>AUTOMATIC RESTART</span><b class="green">ENABLED</b>
-       </div>`,
-    )}`;
+    ${pane('WATCHDOG SETTINGS', '')}`;
 }
 
 async function rulesBody() {
@@ -105,10 +97,7 @@ async function rulesBody() {
   return `
     ${pane(
       'RULESET & RECALIBRATION',
-      `<div class="config-grid">
-         <span>RULESET STATUS</span><b class="green">CURRENT</b>
-       </div>
-       ${termButton('[ RELOAD RULES ]', { action: 'reload-rules' })}
+      `${termButton('[ RELOAD RULES ]', { action: 'reload-rules' })}
        ${termButton('[ RECALIBRATE ]', { action: 'recalibrate' })}`,
     )}
     ${pane(

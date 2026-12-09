@@ -24,20 +24,6 @@ function destroyAll() {
   _charts.clear();
 }
 
-function parseTs(a) {
-  const raw = a.created_at || a.time || '';
-  if (!raw) return null;
-  if (raw.includes('T') || (raw.includes('-') && raw.length > 8)) {
-    const d = new Date(raw);
-    return isNaN(d) ? null : d.getTime();
-  }
-  const parts = raw.split(':').map(Number);
-  if (parts.length < 2) return null;
-  const d = new Date();
-  d.setHours(parts[0], parts[1], parts[2] || 0, 0);
-  return d.getTime();
-}
-
 function renderTopSources(alerts, hosts) {
   const counts = {};
   for (const a of alerts) {
@@ -120,18 +106,9 @@ function renderTopSources(alerts, hosts) {
 export async function renderTraffic(root) {
   const overview = state.get('live');
   const [hosts, alerts] = await Promise.all([api.getHosts(), api.getAlerts()]);
-
-  // Compute detections in the last hour from real alert timestamps
-  const oneHourAgo = Date.now() - 60 * 60 * 1000;
-  const recentCount = alerts.filter(a => { const ts = parseTs(a); return ts && ts >= oneHourAgo; }).length;
+  const flowsAnalyzed = overview.flows_analyzed ?? 0;
 
   root.innerHTML = `
-    
-    <div class="mini-grid">
-      ${pane('DETECTIONS / HR', `<b class="big-number">${recentCount.toLocaleString()}</b><span class="muted">last 60 minutes</span>`)}
-      ${pane('FLOWS ANALYZED', `<b class="big-number">${overview.flows_analyzed.toLocaleString()}</b><span class="muted">last 24 hours</span>`)}
-      ${pane('CONNECTED DEVICES', `<b class="big-number">${hosts.length}</b><span class="muted">tracked hosts</span>`)}
-    </div>
     ${pane('TOP ACTIVE SOURCES', `<div class="chart large"><canvas id="traffic-chart"></canvas></div>`)}
     <div id="devices-pane"></div>`;
 
@@ -148,10 +125,11 @@ export async function renderTraffic(root) {
     const devicesPane = root.querySelector('#devices-pane');
     if (!devicesPane.querySelector('#device-filter')) {
       devicesPane.innerHTML = pane(
-        'CONNECTED DEVICES AND FLOWS',
+        'CONNECTED IPs LIST',
         `<div class="filter-row">
            <div class="input-wrap">${icon('search')}<input id="device-filter" aria-label="Filter devices" placeholder="filter by host or IP"/></div>
            <span id="device-count" class="muted"></span>
+           <span class="muted" style="margin-left:auto;font-size:14px;white-space:nowrap">Flows analyzed: <b style="color:var(--text);font-size:15px">${flowsAnalyzed.toLocaleString()}</b></span>
          </div>
          <div id="device-results"></div>`,
       );

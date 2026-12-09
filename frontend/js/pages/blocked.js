@@ -2,7 +2,7 @@ import * as api from '../api.js';
 import { pane } from '../components/pane.js';
 import { table } from '../components/table.js';
 import { termButton } from '../components/button.js';
-import { statusPill, escapeHtml } from '../components/status.js';
+import { escapeHtml } from '../components/status.js';
 import { confirmDialog } from '../components/dialog.js';
 import { state } from '../state.js';
 
@@ -49,12 +49,7 @@ export async function renderBlocked(root) {
     <div id="active-blocks"></div>
     <div class="two-col">
       <div id="allowlist-pane"></div>
-      ${pane(
-        'PREVENTION STATUS',
-        `<p>${statusPill('blocking engine active', 'green')}</p>
-         <p class="muted">rate limit: 8 / 60 blocks used</p>
-         <p class="muted">default duration: 30 minutes</p>`,
-      )}
+      ${pane('PREVENTION STATUS', '')}
     </div>`;
 
   await renderBlocks(root);
