@@ -5,6 +5,25 @@ import { statusPill, escapeHtml } from '../components/status.js';
 import { icon } from '../icons.js';
 
 let allAlerts = [];
+const PAGE_SIZE = 50; // mirrors services/dashboard/api.py's default `limit`
+const seenIds = new Set();
+let nextCursor = null; // { created_at, verdict_id } | null
+let loadingMore = false;
+let exhausted = false;
+
+// Merges a fetched page into allAlerts, deduping by verdict_id (guards against the demo/offline
+// fallback in api.js, which always returns the same static array regardless of params) and
+// updates the keyset cursor for the next "load more" call.
+function mergePage(page) {
+  const newRows = page.filter((a) => !seenIds.has(a.verdict_id));
+  for (const a of newRows) seenIds.add(a.verdict_id);
+  allAlerts = allAlerts.concat(newRows);
+  exhausted = page.length < PAGE_SIZE || newRows.length === 0;
+  if (!exhausted) {
+    const last = page[page.length - 1];
+    nextCursor = { created_at: last.created_at, verdict_id: last.verdict_id };
+  }
+}
 
 // Attack families from the project's unified taxonomy (report Table 5.1).
 const _FAMILIES = {
@@ -342,11 +361,31 @@ async function renderList(root, query = '', familyFilter = null) {
   );
 }
 
+async function loadMore(root) {
+  if (loadingMore || exhausted || !nextCursor) return;
+  loadingMore = true;
+  const page = await api.getAlerts({
+    before_created_at: nextCursor.created_at,
+    before_verdict_id: nextCursor.verdict_id,
+  });
+  mergePage(page);
+  const alertsList = root.querySelector('#alerts-list');
+  const query = alertsList.querySelector('#alert-filter')?.value || '';
+  const activeFamily = alertsList.querySelector('#class-legend')?.dataset.activeFamily || null;
+  await renderList(root, query, activeFamily);
+  loadingMore = false;
+}
+
 export async function renderAlerts(root) {
-  allAlerts = await api.getAlerts();
+  allAlerts = [];
+  seenIds.clear();
+  nextCursor = null;
+  loadingMore = false;
+  exhausted = false;
+  mergePage(await api.getAlerts());
 
   root.innerHTML = `
-    
+
     <div id="alerts-list"></div>`;
 
   await renderList(root);
@@ -358,6 +397,17 @@ export async function renderAlerts(root) {
     const ipAlerts = allAlerts.filter((a) => a.host_ip === ip);
     showHostAlertsModal(ip, ipAlerts);
   }
+  // Scroll events don't bubble, so a capture-phase listener on root is what catches one firing
+  // inside the table's own scroll container (.scroll-y) on the way down to its target.
+  function onScroll(e) {
+    const wrap = e.target.closest?.('.scroll-y');
+    if (!wrap) return;
+    if (wrap.scrollTop + wrap.clientHeight >= wrap.scrollHeight - 80) loadMore(root);
+  }
   root.addEventListener('click', onClick);
-  return () => root.removeEventListener('click', onClick);
+  root.addEventListener('scroll', onScroll, true);
+  return () => {
+    root.removeEventListener('click', onClick);
+    root.removeEventListener('scroll', onScroll, true);
+  };
 }
