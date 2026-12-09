@@ -149,24 +149,26 @@ function renderTimeline(alerts) {
   });
 }
 
-// --- Verdict horizontal bar chart ---
+// --- Attack class breakdown horizontal bar chart ---
 function renderDonut(alerts) {
-  const tenMinAgo = Date.now() - 10 * 60 * 1000;
-  const counts = { ALERT: 0, BLOCK: 0, PASS: 0 };
+  const counts = {};
   for (const a of alerts) {
-    if (a.decision === 'PASS') {
-      const ts = parseTs(a);
-      if (ts && ts >= tenMinAgo) counts.PASS++;
-    } else if (a.decision === 'ALERT' || a.decision === 'BLOCK') {
-      counts[a.decision]++;
-    }
+    const fam = detectFamily(a.attack_class, a.layers || []);
+    if (!fam) continue;
+    counts[fam] = (counts[fam] || 0) + 1;
   }
+
+  const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  const labels  = sorted.map(([fam]) => FAMILIES[fam]?.label ?? fam);
+  const data    = sorted.map(([, n]) => n);
+  const bgColors     = sorted.map(([fam]) => FAMILIES[fam]?.accent + 'cc' ?? '#60a5facc');
+  const borderColors = sorted.map(([fam]) => FAMILIES[fam]?.accent ?? '#60a5fa');
 
   const rule = css('--rule');
   const textSoft = css('--text-soft');
 
   const valueLabelPlugin = {
-    id: 'verdictValueLabels',
+    id: 'classValueLabels',
     afterDatasetsDraw(chart) {
       const { ctx } = chart;
       const meta = chart.getDatasetMeta(0);
@@ -176,47 +178,35 @@ function renderDonut(alerts) {
         const { x, y } = bar.getProps(['x', 'y'], true);
         ctx.save();
         ctx.fillStyle = textSoft;
-        ctx.font = '600 12px "IBM Plex Mono"';
+        ctx.font = '600 11px "IBM Plex Mono"';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(value.toLocaleString(), x + 8, y);
+        ctx.fillText(value.toLocaleString(), x + 6, y);
         ctx.restore();
       });
     },
   };
 
+  if (!sorted.length) {
+    const canvas = document.getElementById('dash-donut');
+    if (canvas) canvas.closest('.chart').innerHTML =
+      '<p class="muted" style="padding:24px;font-size:13px">no attack data yet</p>';
+    return;
+  }
+
   makeChart('dash-donut', {
     type: 'bar',
     plugins: [valueLabelPlugin],
-    data: {
-      labels: ['Alerts', 'Blocks', 'Passes'],
-      datasets: [{
-        data: [counts.ALERT, counts.BLOCK, counts.PASS],
-        backgroundColor: [
-          'rgba(251,191,36,0.82)',
-          'rgba(248,113,113,0.82)',
-          'rgba(108,203,143,0.82)',
-        ],
-        borderColor: ['#fbbf24', '#f87171', '#6ccb8f'],
-        borderWidth: 1.5,
-        borderRadius: 0,
-        borderSkipped: false,
-        barThickness: 16,
-      }],
-    },
+    data: { labels, datasets: [{ data, backgroundColor: bgColors, borderColor: borderColors, borderWidth: 1.5, borderRadius: 0, borderSkipped: false, barThickness: 14 }] },
     options: {
       indexAxis: 'y',
       responsive: true,
       maintainAspectRatio: false,
       animation: { duration: 350 },
-      layout: { padding: { right: 60 } },
+      layout: { padding: { right: 48 } },
       plugins: {
         legend: { display: false },
-        tooltip: {
-          callbacks: {
-            label: ctx => ` ${ctx.parsed.x.toLocaleString()}`,
-          },
-        },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.x.toLocaleString()} alerts` } },
       },
       scales: {
         x: {
@@ -224,6 +214,7 @@ function renderDonut(alerts) {
             color: textSoft,
             font: { family: 'IBM Plex Mono', size: 10 },
             callback: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v,
+            precision: 0,
           },
           grid: { color: rule },
           min: 0,
@@ -231,7 +222,7 @@ function renderDonut(alerts) {
         y: {
           ticks: {
             font: { family: 'IBM Plex Mono', size: 11 },
-            color: ctx => ['#fbbf24', '#f87171', '#6ccb8f'][ctx.index] ?? textSoft,
+            color: ctx => sorted[ctx.index] ? (FAMILIES[sorted[ctx.index][0]]?.accent ?? textSoft) : textSoft,
           },
           grid: { color: 'transparent' },
         },
@@ -249,7 +240,7 @@ export async function renderOverview(root) {
         '<div class="chart large"><canvas id="dash-timeline"></canvas></div>')}
     </div>
     <div style="margin-bottom:24px">
-      ${pane('VERDICT BREAKDOWN',
+      ${pane('ATTACK CLASS BREAKDOWN',
         '<div class="chart large" style="padding:8px 0 4px"><canvas id="dash-donut"></canvas></div>')}
     </div>
   `;
