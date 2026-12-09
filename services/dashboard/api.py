@@ -99,7 +99,7 @@ def create_app(
 
     @app.get("/api/alerts")
     def alerts(
-        host_ip: str | None = None, attack_class: str | None = None, limit: int = 50,
+        host_ip: str | None = None, attack_class: str | None = None, limit: int | None = None,
         before_created_at: str | None = None, before_verdict_id: int | None = None,
         since: str | None = None,
         user_id: int = Depends(require_session),
@@ -109,8 +109,11 @@ def create_app(
             if before_created_at is not None and before_verdict_id is not None
             else None
         )
+        # limit explicitly passed by the caller always wins; with neither limit nor since given,
+        # 50 is the historical default; since alone means "everything in the window" (no cap).
+        effective_limit = limit if limit is not None else (None if since is not None else 50)
         return queries.list_alerts(
-            conn, limit=None if since is not None else limit, host_ip=host_ip,
+            conn, limit=effective_limit, host_ip=host_ip,
             attack_class=attack_class, before=before, since=since,
         )
 

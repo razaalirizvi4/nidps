@@ -167,6 +167,17 @@ def test_component_health_is_empty_when_nothing_has_published_yet():
     assert queries.component_health(conn) == []
 
 
+def test_verdict_has_an_index_on_created_at_for_list_alerts_ordering():
+    # list_alerts' ORDER BY / before-cursor / since-range all key off created_at (and verdict_id
+    # as a tiebreak) -- without an index this degrades to a full table scan + sort once a query
+    # can return more than the old top-50 (unbounded `since`, or paging far back via `before`).
+    conn = connect(":memory:")
+    indexes = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'verdict'"
+    ).fetchall()
+    assert any("created_at" in (sql or "") for (sql,) in indexes)
+
+
 def test_list_models_returns_model_package_rows():
     conn = connect(":memory:")
     conn.execute(

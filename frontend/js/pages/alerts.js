@@ -13,6 +13,7 @@ const PAGE_SIZE = 50; // mirrors services/dashboard/api.py's default `limit`
 let pages = [];
 let pageIndex = 0;
 let exhausted = false; // true once a fetch for the next page came back short/empty
+let loading = false; // guards against a second "next" fetch firing before the first resolves
 
 // Attack families from the project's unified taxonomy (report Table 5.1).
 const _FAMILIES = {
@@ -356,8 +357,9 @@ async function renderList(root, query = '', familyFilter = null) {
     },
   );
 
-  alertsList.querySelector('#alert-prev button').disabled = pageIndex === 0;
-  alertsList.querySelector('#alert-next button').disabled = pageIndex >= pages.length - 1 && exhausted;
+  alertsList.querySelector('#alert-prev button').disabled = pageIndex === 0 || loading;
+  alertsList.querySelector('#alert-next button').disabled =
+    loading || (pageIndex >= pages.length - 1 && exhausted);
   alertsList.querySelector('#alert-page-label').textContent = `page ${pageIndex + 1}`;
 }
 
@@ -365,6 +367,7 @@ async function renderList(root, query = '', familyFilter = null) {
 // cursor from the last row of the last cached page when stepping past what's cached. Preserves
 // the current filter/family-legend selection across the page change.
 async function goToPage(root, direction) {
+  if (loading) return;
   const alertsList = root.querySelector('#alerts-list');
   const query = alertsList.querySelector('#alert-filter')?.value || '';
   const activeFamily = alertsList.querySelector('#class-legend')?.dataset.activeFamily || null;
@@ -372,10 +375,11 @@ async function goToPage(root, direction) {
   if (direction < 0) {
     if (pageIndex === 0) return;
     pageIndex -= 1;
-  } else {
-    if (pageIndex < pages.length - 1) {
-      pageIndex += 1;
-    } else if (!exhausted) {
+  } else if (pageIndex < pages.length - 1) {
+    pageIndex += 1;
+  } else if (!exhausted) {
+    loading = true;
+    try {
       const lastPage = pages[pages.length - 1];
       const last = lastPage[lastPage.length - 1];
       const nextPage = await api.getAlerts({
@@ -384,21 +388,25 @@ async function goToPage(root, direction) {
       });
       if (nextPage.length === 0) {
         exhausted = true;
-        return;
+        // no new page to show; the render below just re-renders the current one with Next
+        // now disabled, instead of leaving a live-looking button that does nothing on click.
+      } else {
+        pages.push(nextPage);
+        pageIndex = pages.length - 1;
+        if (nextPage.length < PAGE_SIZE) exhausted = true;
       }
-      pages.push(nextPage);
-      pageIndex = pages.length - 1;
-      if (nextPage.length < PAGE_SIZE) exhausted = true;
-    } else {
-      return;
+    } finally {
+      loading = false;
     }
+  } else {
+    return;
   }
   allAlerts = pages[pageIndex];
   await renderList(root, query, activeFamily);
 }
 
 export async function renderAlerts(root) {
-  pages = [await api.getAlerts()]; // first page, PAGE_SIZE rows via the backend's default limit
+  pages = [await api.getAlerts({ limit: PAGE_SIZE })]; // send it explicitly -- see PAGE_SIZE above
   pageIndex = 0;
   exhausted = pages[0].length < PAGE_SIZE;
   allAlerts = pages[0];

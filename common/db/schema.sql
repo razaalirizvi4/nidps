@@ -102,6 +102,10 @@ CREATE TABLE IF NOT EXISTS verdict (
     created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS idx_verdict_host ON verdict (host_id);
+-- Serves list_alerts' ORDER BY, its keyset (before) predicate, and its since range in one index
+-- scan instead of a full-table scan + sort -- load-bearing once a query can return everything in
+-- a window (since) or page back through all history (before), not just the top 50.
+CREATE INDEX IF NOT EXISTS idx_verdict_created ON verdict (created_at DESC, verdict_id DESC);
 
 CREATE TABLE IF NOT EXISTS block_entry (
     block_id      INTEGER PRIMARY KEY AUTOINCREMENT,

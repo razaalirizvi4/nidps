@@ -100,6 +100,24 @@ def test_alerts_since_returns_more_than_default_limit():
     assert len(page) == 60
 
 
+def test_alerts_since_with_explicit_limit_is_honored():
+    client, conn, _ = _client()
+    client.post("/api/login", json={"username": "admin", "password": "correct-password"})
+    conn.execute("INSERT INTO host (ip_address, is_internal) VALUES ('10.0.0.9', 1)")
+    host_id = conn.execute("SELECT host_id FROM host").fetchone()[0]
+    for i in range(10):
+        conn.execute(
+            "INSERT INTO verdict (host_id, decision, layers, explanation, created_at) "
+            "VALUES (?, 'ALERT', '[\"L1\"]', 'x', ?)",
+            (host_id, f"2026-01-01T00:{i:02d}:00Z"),
+        )
+    conn.commit()
+
+    page = client.get("/api/alerts", params={"since": "2026-01-01T00:00:00Z", "limit": 3}).json()
+
+    assert len(page) == 3
+
+
 def test_logout_revokes_session():
     client, _, _ = _client()
     client.post("/api/login", json={"username": "admin", "password": "correct-password"})
