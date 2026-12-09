@@ -15,9 +15,14 @@ import sqlite3
 
 
 def list_alerts(
-    conn: sqlite3.Connection, limit: int = 50, host_ip: str | None = None,
-    attack_class: str | None = None,
+    conn: sqlite3.Connection, limit: int | None = 50, host_ip: str | None = None,
+    attack_class: str | None = None, before: tuple[str, int] | None = None,
+    since: str | None = None,
 ) -> list[dict]:
+    """before: (created_at, verdict_id) cursor of the last row the caller already has -- only
+    strictly older rows are returned, so the Alerts screen can page back without an OFFSET
+    shifting under concurrent inserts. since: inclusive created_at lower bound with no LIMIT
+    applied, for the dashboard charts' full time window."""
     sql = (
         "SELECT verdict.verdict_id, verdict.flow_id, host.ip_address, verdict.decision, "
         "verdict.layers, verdict.attack_class, verdict.explanation, verdict.created_at "
@@ -30,8 +35,17 @@ def list_alerts(
     if attack_class is not None:
         sql += " AND verdict.attack_class = ?"
         params.append(attack_class)
-    sql += " ORDER BY verdict.created_at DESC LIMIT ?"
-    params.append(limit)
+    if before is not None:
+        before_created_at, before_verdict_id = before
+        sql += " AND (verdict.created_at < ? OR (verdict.created_at = ? AND verdict.verdict_id < ?))"
+        params.extend([before_created_at, before_created_at, before_verdict_id])
+    if since is not None:
+        sql += " AND verdict.created_at >= ?"
+        params.append(since)
+    sql += " ORDER BY verdict.created_at DESC, verdict.verdict_id DESC"
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
 
     rows = conn.execute(sql, params).fetchall()
     return [

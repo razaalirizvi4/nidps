@@ -20,6 +20,16 @@ def _seed_host_verdict_evidence(conn):
     return host_id, verdict_id
 
 
+def _insert_verdict(conn, host_id, created_at):
+    conn.execute(
+        "INSERT INTO verdict (host_id, decision, layers, attack_class, explanation, created_at) "
+        "VALUES (?, 'ALERT', '[\"L1\"]', 'TEST', 'test row', ?)",
+        (host_id, created_at),
+    )
+    conn.commit()
+    return conn.execute("SELECT verdict_id FROM verdict ORDER BY verdict_id DESC LIMIT 1").fetchone()[0]
+
+
 def test_list_alerts_returns_recent_verdicts_with_host_ip():
     conn = connect(":memory:")
     _seed_host_verdict_evidence(conn)
@@ -38,6 +48,57 @@ def test_list_alerts_filters_by_host_ip():
 
     assert len(queries.list_alerts(conn, host_ip="10.0.0.5")) == 1
     assert len(queries.list_alerts(conn, host_ip="10.0.0.99")) == 0
+
+
+def test_list_alerts_before_cursor_excludes_rows_at_or_after_it():
+    conn = connect(":memory:")
+    host_id, _ = _seed_host_verdict_evidence(conn)  # existing helper, one verdict at 2026-01-01T00:00:00Z
+    _insert_verdict(conn, host_id, created_at="2026-01-01T00:01:00Z")  # newer
+
+    page = queries.list_alerts(conn, before=("2026-01-01T00:01:00Z", 0))
+
+    assert [a["created_at"] for a in page] == ["2026-01-01T00:00:00Z"]
+
+
+def test_list_alerts_before_cursor_breaks_ties_by_verdict_id():
+    conn = connect(":memory:")
+    host_id, _ = _seed_host_verdict_evidence(conn)
+    same_ts = "2026-01-01T00:00:00Z"
+    v2 = _insert_verdict(conn, host_id, created_at=same_ts)  # second row, same timestamp
+
+    page = queries.list_alerts(conn, before=(same_ts, v2))
+
+    assert len(page) == 1  # only the earlier-id row at the same timestamp comes back
+
+
+def test_list_alerts_before_past_oldest_row_returns_empty():
+    conn = connect(":memory:")
+    _seed_host_verdict_evidence(conn)
+
+    assert queries.list_alerts(conn, before=("2020-01-01T00:00:00Z", 0)) == []
+
+
+def test_list_alerts_before_cursor_still_returns_an_out_of_order_backfilled_row():
+    # A row inserted later (higher verdict_id) but stamped with an earlier created_at
+    # (clock skew / backfill) must still show up on a page keyed by that earlier timestamp.
+    conn = connect(":memory:")
+    host_id, _ = _seed_host_verdict_evidence(conn)  # created_at 2026-01-01T00:00:00Z
+    backfilled_id = _insert_verdict(conn, host_id, created_at="2025-12-31T23:59:00Z")
+
+    page = queries.list_alerts(conn, before=("2026-01-01T00:00:00Z", 0))
+
+    assert backfilled_id in [a["verdict_id"] for a in page]
+
+
+def test_list_alerts_since_ignores_limit_and_returns_everything_in_window():
+    conn = connect(":memory:")
+    host_id, _ = _seed_host_verdict_evidence(conn)
+    for i in range(60):
+        _insert_verdict(conn, host_id, created_at=f"2026-01-01T00:{i:02d}:00Z")
+
+    page = queries.list_alerts(conn, limit=None, since="2026-01-01T00:00:00Z")
+
+    assert len(page) == 61  # the seeded row plus all 60, none dropped by the default 50 cap
 
 
 def test_alert_evidence_returns_evidence_for_that_hosts_flows():
