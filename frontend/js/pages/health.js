@@ -29,7 +29,7 @@ export async function renderHealth(root) {
   ]);
 
   root.innerHTML = `
-    <div class="page-intro"><div><h1>System Health</h1></div></div>
+    
     ${pane('COMPONENT STATUS', table(['Component', 'Status', 'Last Successful Check', 'Last Failure'], rows))}
     <div class="two-col">
       ${pane(

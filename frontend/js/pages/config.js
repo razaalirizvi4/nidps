@@ -135,7 +135,7 @@ export async function renderConfig(root) {
   pendingValues = {};
   dirty = false;
   root.innerHTML = `
-    <div class="page-intro"><div><h1>Detection &amp; Prevention Configuration</h1></div></div>
+    
     ${tabsHtml()}
     <div id="config-body"></div>
     <p class="success-line" id="config-saved" hidden>${icon('check')} Configuration applied. Audit entry recorded for admin.</p>`;

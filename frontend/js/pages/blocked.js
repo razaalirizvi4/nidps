@@ -45,7 +45,7 @@ async function renderAllowlist(root, draftIp = '') {
 
 export async function renderBlocked(root) {
   root.innerHTML = `
-    <div class="page-intro"><div><h1>Blocked Hosts &amp; Allowlist</h1></div></div>
+    
     <div id="active-blocks"></div>
     <div class="two-col">
       <div id="allowlist-pane"></div>

@@ -32,10 +32,6 @@ function sidebarHtml(active) {
           </button>`,
         ).join('')}
       </nav>
-      <div class="side-bottom">
-        <span class="account-name">admin</span>
-        <button class="logout-button" data-action="logout">${icon('log-out', { size: 14 })}<span>[ Logout ]</span></button>
-      </div>
     </aside>`;
 }
 

@@ -346,7 +346,7 @@ export async function renderAlerts(root) {
   allAlerts = await api.getAlerts();
 
   root.innerHTML = `
-    <div class="page-intro"><div><h1>Intrusion Alerts</h1></div></div>
+    
     <div id="alerts-list"></div>`;
 
   await renderList(root);

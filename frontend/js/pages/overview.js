@@ -1,6 +1,5 @@
 import * as api from '../api.js';
 import { pane } from '../components/pane.js';
-import { escapeHtml } from '../components/status.js';
 
 // Same family palette as alerts.js for visual consistency across tabs
 const FAMILIES = {
@@ -150,136 +149,115 @@ function renderTimeline(alerts) {
   });
 }
 
-// --- Verdict donut ---
+// --- Verdict horizontal bar chart ---
 function renderDonut(alerts) {
-  const counts = { BLOCK: 0, ALERT: 0, PASS: 0 };
-  for (const a of alerts) counts[a.decision] = (counts[a.decision] || 0) + 1;
+  const tenMinAgo = Date.now() - 10 * 60 * 1000;
+  const counts = { ALERT: 0, BLOCK: 0, PASS: 0 };
+  for (const a of alerts) {
+    if (a.decision === 'PASS') {
+      const ts = parseTs(a);
+      if (ts && ts >= tenMinAgo) counts.PASS++;
+    } else if (a.decision === 'ALERT' || a.decision === 'BLOCK') {
+      counts[a.decision]++;
+    }
+  }
+
   const rule = css('--rule');
   const textSoft = css('--text-soft');
 
+  const valueLabelPlugin = {
+    id: 'verdictValueLabels',
+    afterDatasetsDraw(chart) {
+      const { ctx } = chart;
+      const meta = chart.getDatasetMeta(0);
+      meta.data.forEach((bar, i) => {
+        const value = chart.data.datasets[0].data[i];
+        if (!value) return;
+        const { x, y } = bar.getProps(['x', 'y'], true);
+        ctx.save();
+        ctx.fillStyle = textSoft;
+        ctx.font = '600 12px "IBM Plex Mono"';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(value.toLocaleString(), x + 8, y);
+        ctx.restore();
+      });
+    },
+  };
+
   makeChart('dash-donut', {
-    type: 'doughnut',
+    type: 'bar',
+    plugins: [valueLabelPlugin],
     data: {
-      labels: ['Block', 'Alert', 'Pass'],
+      labels: ['Alerts', 'Blocks', 'Passes'],
       datasets: [{
-        data: [counts.BLOCK, counts.ALERT, counts.PASS],
-        backgroundColor: ['#f87171', '#fbbf24', '#6ccb8f'],
-        borderColor: rule,
-        borderWidth: 2,
-        hoverOffset: 6,
+        data: [counts.ALERT, counts.BLOCK, counts.PASS],
+        backgroundColor: [
+          'rgba(251,191,36,0.82)',
+          'rgba(248,113,113,0.82)',
+          'rgba(108,203,143,0.82)',
+        ],
+        borderColor: ['#fbbf24', '#f87171', '#6ccb8f'],
+        borderWidth: 1.5,
+        borderRadius: 0,
+        borderSkipped: false,
+        barThickness: 16,
       }],
     },
     options: {
-      responsive: true, maintainAspectRatio: false,
-      cutout: '62%',
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 350 },
+      layout: { padding: { right: 60 } },
       plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { color: textSoft, font: { family: 'IBM Plex Mono', size: 11 }, padding: 14, boxWidth: 12 },
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.parsed.x.toLocaleString()}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: textSoft,
+            font: { family: 'IBM Plex Mono', size: 10 },
+            callback: v => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v,
+          },
+          grid: { color: rule },
+          min: 0,
+        },
+        y: {
+          ticks: {
+            font: { family: 'IBM Plex Mono', size: 11 },
+            color: ctx => ['#fbbf24', '#f87171', '#6ccb8f'][ctx.index] ?? textSoft,
+          },
+          grid: { color: 'transparent' },
         },
       },
     },
   });
 }
 
-// --- Layer activity bar chart ---
-function renderLayers(alerts) {
-  const counts = {};
-  for (const a of alerts) {
-    for (const l of (a.layers || [])) counts[l] = (counts[l] || 0) + 1;
-  }
-  const labels = Object.keys(counts).sort();
-  const rule = css('--rule');
-  const textSoft = css('--text-soft');
-  const accent = css('--accent');
 
-  makeChart('dash-layers', {
-    type: 'bar',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Alerts triggered',
-        data: labels.map(l => counts[l]),
-        backgroundColor: `${accent}99`,
-        borderColor: accent,
-        borderWidth: 1,
-        borderRadius: 2,
-      }],
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      indexAxis: 'y',
-      plugins: { legend: { display: false } },
-      scales: {
-        x: { ticks: { color: textSoft, font: { family: 'IBM Plex Mono', size: 10 }, stepSize: 1 }, grid: { color: rule }, min: 0 },
-        y: { ticks: { color: textSoft, font: { family: 'IBM Plex Mono', size: 11 } }, grid: { color: 'transparent' } },
-      },
-    },
-  });
-}
-
-// --- Active blocks table ---
-function blocksHtml(blocked) {
-  if (!blocked.length) return '<p class="muted" style="padding:16px 20px;font-size:13px">no active blocks</p>';
-  return `
-    <div class="table-wrap scroll-y" style="max-height:220px">
-      <table>
-        <thead><tr><th>Source IP</th><th>Reason</th><th>Blocked at</th></tr></thead>
-        <tbody>
-          ${blocked.map(b => `<tr>
-            <td style="font-family:var(--mono);font-size:13px">${escapeHtml(b.ip_address)}</td>
-            <td style="font-size:12px">${escapeHtml(b.attack_class || '—')}</td>
-            <td style="font-size:12px;color:var(--text-soft)">${escapeHtml(b.start_time || '—')}</td>
-          </tr>`).join('')}
-        </tbody>
-      </table>
-    </div>`;
-}
-
-// --- System health strip ---
-function healthHtml(components) {
-  const items = components.map(c => {
-    const name = c.component || c.name || '';
-    const ok = c.state === 'RUNNING' || c.state === 'NORMAL';
-    const degraded = c.state === 'DEGRADED' || c.state === 'WARN';
-    const color = ok ? 'var(--ok)' : degraded ? 'var(--attention)' : 'var(--problem)';
-    return `<div class="dash-health-item">
-      <span class="ws-dot" style="background:${color}"></span>
-      <span>${escapeHtml(name)}</span>
-    </div>`;
-  }).join('');
-  return `<div class="dash-health-strip">${items}</div>`;
-}
 
 export async function renderOverview(root) {
   root.innerHTML = `
-    <div class="page-intro"><div><h1>Network Protection Overview</h1></div></div>
     <div style="margin-bottom:24px">
-      ${pane('ALERT TIMELINE — LAST 60 MIN',
+      ${pane('ALERT TIMELINE',
         '<div class="chart large"><canvas id="dash-timeline"></canvas></div>')}
     </div>
-    <div class="mini-grid" style="margin-bottom:24px">
+    <div style="margin-bottom:24px">
       ${pane('VERDICT BREAKDOWN',
-        '<div class="chart"><canvas id="dash-donut"></canvas></div>')}
-      ${pane('ACTIVE BLOCKS',
-        '<div id="dash-blocks"></div>')}
-      ${pane('DETECTION LAYER ACTIVITY',
-        '<div class="chart"><canvas id="dash-layers"></canvas></div>')}
+        '<div class="chart large" style="padding:8px 0 4px"><canvas id="dash-donut"></canvas></div>')}
     </div>
-    <div id="dash-health"></div>`;
+  `;
 
-  const [alerts, blocked, health] = await Promise.all([
-    api.getAlerts(),
-    api.getBlockedHosts(),
-    api.getHealth(),
-  ]);
+  const alerts = await api.getAlerts();
 
   renderTimeline(alerts);
   renderDonut(alerts);
-  renderLayers(alerts);
-
-  root.querySelector('#dash-blocks').innerHTML = blocksHtml(blocked);
-  root.querySelector('#dash-health').innerHTML = pane('SYSTEM HEALTH', healthHtml(health));
 
   return destroyAll;
 }
