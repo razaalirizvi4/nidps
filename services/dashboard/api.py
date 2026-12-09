@@ -100,9 +100,19 @@ def create_app(
     @app.get("/api/alerts")
     def alerts(
         host_ip: str | None = None, attack_class: str | None = None, limit: int = 50,
+        before_created_at: str | None = None, before_verdict_id: int | None = None,
+        since: str | None = None,
         user_id: int = Depends(require_session),
     ):
-        return queries.list_alerts(conn, limit=limit, host_ip=host_ip, attack_class=attack_class)
+        before = (
+            (before_created_at, before_verdict_id)
+            if before_created_at is not None and before_verdict_id is not None
+            else None
+        )
+        return queries.list_alerts(
+            conn, limit=None if since is not None else limit, host_ip=host_ip,
+            attack_class=attack_class, before=before, since=since,
+        )
 
     @app.get("/api/alerts/{verdict_id}/evidence")
     def evidence(verdict_id: int, user_id: int = Depends(require_session)):

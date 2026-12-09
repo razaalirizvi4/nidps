@@ -56,6 +56,50 @@ def test_login_then_overview_succeeds():
     assert "active_blocks" in body
 
 
+def test_alerts_before_cursor_pages_without_overlap():
+    client, conn, _ = _client()
+    client.post("/api/login", json={"username": "admin", "password": "correct-password"})
+    conn.execute("INSERT INTO host (ip_address, is_internal) VALUES ('10.0.0.9', 1)")
+    host_id = conn.execute("SELECT host_id FROM host").fetchone()[0]
+    for i in range(3):
+        conn.execute(
+            "INSERT INTO verdict (host_id, decision, layers, explanation, created_at) "
+            "VALUES (?, 'ALERT', '[\"L1\"]', 'x', ?)",
+            (host_id, f"2026-01-01T00:0{i}:00Z"),
+        )
+    conn.commit()
+
+    page1 = client.get("/api/alerts", params={"limit": 2}).json()
+    assert len(page1) == 2
+    last = page1[-1]
+
+    page2 = client.get(
+        "/api/alerts",
+        params={"limit": 2, "before_created_at": last["created_at"], "before_verdict_id": last["verdict_id"]},
+    ).json()
+
+    ids_seen = {a["verdict_id"] for a in page1} | {a["verdict_id"] for a in page2}
+    assert len(ids_seen) == len(page1) + len(page2)  # no row appears on both pages
+
+
+def test_alerts_since_returns_more_than_default_limit():
+    client, conn, _ = _client()
+    client.post("/api/login", json={"username": "admin", "password": "correct-password"})
+    conn.execute("INSERT INTO host (ip_address, is_internal) VALUES ('10.0.0.9', 1)")
+    host_id = conn.execute("SELECT host_id FROM host").fetchone()[0]
+    for i in range(60):
+        conn.execute(
+            "INSERT INTO verdict (host_id, decision, layers, explanation, created_at) "
+            "VALUES (?, 'ALERT', '[\"L1\"]', 'x', ?)",
+            (host_id, f"2026-01-01T00:{i:02d}:00Z"),
+        )
+    conn.commit()
+
+    page = client.get("/api/alerts", params={"since": "2026-01-01T00:00:00Z"}).json()
+
+    assert len(page) == 60
+
+
 def test_logout_revokes_session():
     client, _, _ = _client()
     client.post("/api/login", json={"username": "admin", "password": "correct-password"})
